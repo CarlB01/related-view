@@ -1,0 +1,955 @@
+/* ===================================================== */
+/* BASIC VARIABLES */
+/* ===================================================== */
+.rv-container {
+  --rv-bg: var(--background-primary); 
+  --rv-line: var(--text-faint, #888888); 
+  --rv-line-width: 0.04em; 
+    
+  --rv-glow-scale: 1;
+  --rv-glow-size: 0em;
+  --rv-glow-inset-size: 0em;
+  --rv-glow-speed: 0.08s;
+  --rv-blur: blur(0.2em);
+  
+  --rv-lower-padding-bottom: max(0.5em, env(safe-area-inset-bottom));
+  --rv-link-border: 0.12em solid transparent;
+  --rv-link-border-hovered: 0.12em solid currentColor;
+}
+
+/* SIDEDOCK DEPENDANT VARIABLES (PC or non-PC) */
+:is(.mod-sidedock, .workspace-drawer) .rv-container {
+  --rv-bg: var(--background-secondary);
+}
+
+/* 🖥️ DESKTOP VARIABLES */
+@media (hover: hover) and (pointer: fine) { 
+  .rv-container {
+    --rv-glow-scale: 1.05;
+    --rv-glow-size: 0.6em;
+    --rv-glow-inset-size: 0.08em;
+    
+    --rv-glow-speed: 0.16s;
+
+    --rv-lower-padding-bottom: 0;
+    --rv-link-border: none;
+    --rv-link-border-hovered: none;
+    --rv-link-transform: scale(1.05);
+  }
+}
+
+/* COMPUTED VARIABLES */
+.rv-container {
+  --rv-link-transform: scale(var(--rv-glow-scale));
+  
+  --rv-font-size: calc(var(--font-text-size, 11px) * 0.75);
+  --rv-bg-color: color-mix(in srgb, var(--rv-bg), transparent 20%);
+  --rv-link-box-shadow: 0 0 var(--rv-glow-size) currentColor, 
+                  inset 0 0 0 var(--rv-glow-inset-size) currentColor;
+}
+
+/* =================================================================== */
+/* 2. GEOMETRIC ENVELOPE (GRID + AREAS + SVG LAYER) */
+/* =================================================================== */
+.workspace-leaf .workspace-leaf-content .view-content.rv-container {
+  display: grid;
+  grid-template-rows: 0 minmax(0, 1fr) auto minmax(0, 1fr) 0;
+  grid-template-columns: minmax(5.5em, 1fr) minmax(6em, 1fr) minmax(4em, 2fr);
+  align-content: center;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  padding: 1.5em 0 0.75em 0;
+  background-color: transparent;
+  overflow: hidden;
+  box-sizing: border-box;
+  container-type: size;
+
+  &.rv-no-left {
+    grid-template-columns: 2em minmax(6em, max-content) minmax(4em, 1fr);
+  }
+
+  &.rv-no-upper {
+    grid-template-rows: 0 minmax(0, 1fr) auto minmax(0, 2fr) 0;
+  }
+
+  .rv-area {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    min-height: 0;
+    min-width: 0;
+    max-height: 100%;
+  }
+
+  /* UPPER QUADRANT (Row 2 - Låst til samme midtakse som center, vokser symmetrisk utover) */
+  .rv-area.upper {
+    grid-column: 2;
+    grid-row: 2;
+    z-index: 23;
+    justify-self: center;
+    align-self: end;
+    width: max-content;
+    max-width: 90cqw; /* Hindrer at den går helt ut av skjermen på smale paneler */
+    margin-bottom: 1.5em;
+    pointer-events: none;
+    .rv-columns {
+      flex: 1 1 0%;
+      width: 50%;
+      gap: 0.15em;
+    }
+  }
+
+  /* Når left er tom, la upper være venstrejustert sammen med center så den ikke klippes mot venstre kant */
+  &.rv-no-left .rv-area.upper {
+    justify-self: start;
+  }
+
+  /* Demper left og right diskret når upper brer seg utover i 2 kolonner */
+  &.rv-upper-wide :is(.rv-area.left, .rv-area.right) {
+    opacity: 0.72;
+    transition: opacity 0.18s ease-out;
+  }
+
+  &.rv-upper-wide :is(.rv-area.left, .rv-area.right):hover {
+    opacity: 1;
+  }
+
+  /* CENTER AREA (Row 3 - Symmetrisk padding slik at teksten alltid står i sentrum av kolonne 2) */
+  .rv-area.center {
+    grid-column: 2;
+    grid-row: 3;
+    width: fit-content;
+    max-width: 100%;
+    justify-self: center;
+    align-self: center;
+    overflow: visible;
+    padding: 0 1.4em; /* Symmetrisk luft på begge sider holder center 100 % sentrert */
+  }
+
+  /* LEFT AREA (Row 3, eller Row 2-3 ved 4+ synlige items) */
+  .rv-area.left {
+    grid-column-start: 1;
+    grid-row: 3;
+    margin-right: 0.3em;
+    align-self: center;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    container-type: inline-size;
+  }
+
+  .rv-area.left.is-tall {
+    grid-row: 2 / span 2;
+    align-self: end;
+  }
+
+  /* RIGHT AREA (Spans rows 2 and 3) */
+  .rv-area.right {
+    grid-column-start: 3;
+    grid-row: 2 / span 2;
+    width: 100%;
+    justify-self: stretch;
+    margin-left: 0em;
+    align-self: end;
+  }
+
+  /* LOWER QUADRANT (Row 4) */
+  .rv-area.lower {
+    grid-column: 1 / span 3;
+    grid-row: 4;
+    margin: 1.5em 0 1em 0.35em;
+    align-self: start;
+    /* Litt ekstra vertikal luft når lower kun har 1 item så Bézier-kurven ikke får motbølge */
+    &.is-single-col {
+      margin-top: 1.6em;
+    }
+  }
+
+  /* Når left er tom og lower kun har 1 item: lås lower til kolonne 2 sammen med center */
+  &.rv-no-left .rv-area.lower.is-single-col {
+    grid-column: 2;
+    width: fit-content;
+    justify-self: center;
+    margin-left: 0;
+    padding-left: 0;
+    padding-right: 0;
+
+    .rv-columns {
+      width: fit-content;
+      max-width: 100%;
+    }
+  }
+
+  /* =================================================================== */
+  /* 3. SVG LAYER + LINK PATHS */
+  /* =================================================================== */
+  svg.rv-svg-layer {
+    position: absolute;
+    display: block;
+    visibility: visible;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 100%;
+    min-height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .is-hidden,
+  svg.is-hidden {
+    display: none;
+  }
+}
+
+.rv-container {
+  .rv-link-path {
+    fill: none;
+    stroke: var(--rv-line);
+    stroke-width: var(--rv-line-width);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .rv-link-path.is-hover-link {
+    color: var(--link-color, var(--text-accent));
+    stroke-width: calc(var(--rv-line-width) * 2.5);
+    filter: drop-shadow(0 0 0.22em currentColor);
+    opacity: 1;
+  }
+
+  .rv-link-path.is-hover-link:not([style*="stroke"]) {
+    stroke: currentColor;
+  }
+
+  .rv-link-path.is-loose-link {
+    stroke-dasharray: 4 4;
+  }
+
+}
+
+/* =================================================================== */
+/* 4. COLUMNS & SCROLL ENGINES */
+/* =================================================================== */
+.rv-container {
+  /* Felles kolonne-primitiv */
+  .rv-columns {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .item {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* Diskret skille mellom Kolleksjon 1 (hardkodede) og Kolleksjon 2 (løse) */
+  .item.rv-collection-start {
+    margin-top: 1.1em;
+    padding-top: 0.55em;
+    border-top: 1px dashed color-mix(in srgb, var(--text-muted) 30%, transparent);
+  }
+
+  .rv-columns > .item.rv-collection-start:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* LEFT: Side-ved-side kolonner med automatisk 1-kolonne fallback */
+  /* ----------------------------------------------------------------- */
+  .rv-area.left {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.3em;
+    padding: 0.35em;
+
+    .rv-columns {
+      flex: 1 1 0%;
+      width: 50%;
+      gap: 0.15em;
+    }
+  }
+
+  @container (max-width: 14em) {
+    .rv-area.left {
+      flex-direction: column;
+      gap: 0.15em;
+
+      .rv-columns {
+        width: 100%;
+        flex: none;
+      }
+    }
+  }
+
+  /* ----------------------------------------------------------------- */
+  /* UPPER, LOWER & RIGHT: Horisontal scroll, kolonner & fade-maske */
+  /* ----------------------------------------------------------------- */
+  :is(.rv-area.upper, .rv-area.lower, .rv-area.right) {
+    --fade-left: 8px;
+    --fade-right: 14px;
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: auto;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0px,
+      black var(--fade-left),
+      black calc(100% - var(--fade-right)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0px,
+      black var(--fade-left),
+      black calc(100% - var(--fade-right)),
+      transparent 100%
+    );
+
+    .rv-columns {
+      gap: 0.1em;
+      flex-shrink: 0;
+    }
+  }
+
+  /* UPPER - Sentrert, bunnjustert mot center og kan blø utover sidene */
+  .rv-area.upper {
+    --fade-left: 16px;
+    --fade-right: 16px;
+    align-items: flex-end;
+    justify-content: safe center;
+    gap: clamp(0em, 2cqw, 0.35em);
+    padding: 0.1em 1.2em;
+
+    &.is-scrolling {
+      justify-content: flex-start;
+    }
+
+    .rv-columns {
+      pointer-events: auto; /* Reaktiver klikk på selve nodene i upper */
+      width: clamp(5em, 22cqw, 12em);
+      max-width: clamp(5em, 22cqw, 12em);
+      gap: 0.15em;
+    }
+  }
+
+  /* LOWER - Sentrert, toppjustert under center */
+  .rv-area.lower {
+    align-items: flex-start;
+    justify-content: safe center;
+    gap: 0.35em;
+    padding: 0.35em 0.5em var(--rv-lower-padding-bottom) 0.5em;
+
+    &.is-scrolling {
+      justify-content: flex-start;
+    }
+
+    .rv-columns {
+      width: clamp(5em, 22cqw, 12em);
+      max-width: clamp(5em, 22cqw, 12em);
+    }
+  }
+
+/* Når left er tom og lower har 2+ kolonner: start fra venstre så plassen utnyttes */
+  &.rv-no-left .rv-area.lower:not(.is-single-col) {
+    justify-content: flex-start;
+  }
+
+  /* RIGHT - Venstrejustert fra midten og ut */
+  .rv-area.right {
+    --fade-left: 18px;
+    --fade-right: 12px;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.4em;
+    padding: 0.35em 0.5em 0.35em 1.2em;
+
+    .rv-columns {
+      width: clamp(4.5em, 24cqw, 11em);
+      max-width: clamp(4.5em, 24cqw, 11em);
+    }
+  }
+
+  /* Workaround for iOS WebKit-bug: backdrop-filter inni mask-image + overflow-x klipper hardt */
+  @supports (-webkit-touch-callout: none) {
+    .workspace-leaf .view-content.rv-container :is(.rv-area.upper, .rv-area.lower, .rv-area.right) .rv-node-link {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background-color: color-mix(in srgb, var(--scl-bg, var(--rv-bg)), transparent 15%);
+    }
+  }
+}
+
+/* =================================================================== */
+/* 6. ITEM  */
+.rv-container {
+  .item {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0.3em;
+    overflow: visible;
+
+    /* Hindrer at kort splittes på tvers av kolonner */
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Når et kort er først i en gruppe: stable +/- knapp og lenke vertikalt */
+  .item.rv-first-in-group {
+    flex-direction: column;
+    margin-top: 0.25em;
+  }
+  .rv-columns > .item.rv-first-in-group:first-child {
+     margin-top: 0; 
+  }
+
+  .item.hidden {
+    display: none;
+  }
+}
+
+/* =================================================================== */
+/* 7. LINKDIV WRAPPER (Forbids row breakage and fragmentation) */
+.rv-container {
+  /**
+   * Layout envelope packaging vector ports and node components.
+   * Compiles horizontal layouts natively while preventing fragmentation layers.
+   */
+  .rv-linkdiv {
+    display: inline-flex;
+    flex-direction: row;
+    flex-wrap: nowrap; /* Strict safeguard: prevents nodes from splitting */
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0;
+    margin: 0; /* outside */
+    overflow: visible;
+  }
+
+  /* 1. LØS RELASJON (Ytre stiplet ramme utenfor selve noden og eventuelle SCL-borders) */
+  .item.rv-loose-relation .rv-node-link {
+    outline: 0.12em dashed color-mix(in srgb, currentColor 55%, transparent);
+    outline-offset: 1px;
+  }
+
+  /* 2. UTVIDET GRUPPE (Bakgrunnsmarkering for ekspanderte grupper) */
+  .item.is-group-expanded .rv-linkdiv {
+    background: rgba(183, 183, 183, 0.15);
+    box-shadow: inset 0 0 0.38em rgba(0, 0, 0, 0.05);
+    border-radius: 0.5em;
+  }
+
+  /* INTEGRATED WRAPPER SAFEGUARD */
+  .item.rv-first-in-group .rv-linkdiv {
+    width: fit-content;
+    max-width: 100%;
+    break-inside: avoid;
+    break-before: avoid;
+  }
+
+
+}
+
+/* =================================================================== */
+/* 8. NOTE-LINK (Layout-sikring & hover-glød uten å overstyre SCL) */
+.rv-container {
+  .rv-node-link {
+    position: relative;
+    display: inline-block;
+    box-sizing: border-box;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: break-word;
+    overflow: visible; 
+    cursor: default;
+    min-width: 0;
+    font-size: var(--rv-font-size); 
+    line-height: 1.1;
+
+    transition: box-shadow var(--rv-glow-speed) ease-out;
+  }
+
+  /* Hold prepend/append-ikoner fra Re-Supercharged Links limt til første/siste bokstav */
+  a.internal-link.rv-node-link.scl-processed::before,
+  a.internal-link.rv-node-link.scl-processed::after {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  /* Standard utseende KUN for noder som IKKE er stylet av Re-Supercharged Links */
+  .rv-node-link:not(.scl-processed) {
+    padding: 0.05em 0.4em;
+    border-radius: 0.25em;
+    background-color: color-mix(in srgb, var(--rv-bg), transparent 45%);
+    backdrop-filter: var(--rv-blur);
+    -webkit-backdrop-filter: var(--rv-blur);
+  }
+
+  /* Noder MED SCL, men UTEN egen bakgrunn: gi matt glass så linjer bak viskes ut */
+  a.internal-link.rv-node-link.scl-processed:not([style*="--scl-bg"]) {
+    background-color: color-mix(in srgb, var(--rv-bg), transparent 45%);
+    backdrop-filter: var(--rv-blur);
+    -webkit-backdrop-filter: var(--rv-blur);
+  }
+
+  /* Noder MED SCL og egen bakgrunnsfarge (--scl-bg): gjør den 45 % gjennomsiktig med matt glass */
+  a.internal-link.rv-node-link.scl-processed[style*="--scl-bg"] {
+    background-color: color-mix(in srgb, var(--scl-bg), transparent 45%);
+    backdrop-filter: var(--rv-blur);
+    -webkit-backdrop-filter: var(--rv-blur);
+  }
+
+  /* Arv SCL-forgrunnsfargen til currentColor slik at hover-gløden får riktig farge */
+  a.internal-link.rv-node-link.scl-processed[style*="--scl-color"] {
+    color: var(--scl-color);
+  }
+
+  /* Skaler hele .rv-linkdiv (lenke + porter sammen) ved hover/touch */
+  .rv-linkdiv {
+    transition: transform var(--rv-glow-speed) ease-out;
+  }
+  
+  .item.is-hover-neighbor .rv-linkdiv,
+  .item.is-pressed-origin .rv-linkdiv {
+    transform: var(--rv-link-transform);
+    z-index: 10;
+  }
+
+  .item.is-hover-neighbor .rv-node-link,
+  .item.is-pressed-origin .rv-node-link { 
+    box-shadow: var(--rv-link-box-shadow);
+  }
+}
+
+/* HOVER ON DESKTOP */
+@media (hover: hover) and (pointer: fine) { 
+  .rv-container {
+    .item:hover .rv-linkdiv,
+    .item.is-hover-neighbor .rv-linkdiv {
+      transform: var(--rv-link-transform);
+      z-index: 10;
+    }
+
+    .item:hover .rv-node-link, 
+    .item.is-hover-neighbor .rv-node-link {
+      box-shadow: var(--rv-link-box-shadow);
+    }
+  }
+}
+
+/* =================================================================== */
+/* 9. GATES (Vector docking nodes) */
+.rv-container {
+  /**
+   * Docking coordinate port shapes.
+   * Strictly locks down height/width metrics using em units to preserve zoom mapping matrices [dan].
+   */
+  .rv-gate-svg {
+    position: absolute;
+    width: 0.5em;
+    height: 0.5em;
+    overflow: visible;
+    pointer-events: none;
+    flex-shrink: 0; /* Safeguards gate vectors from cross-row squeezing */
+  }
+
+  /* Anchor direction formatting vectors offsets */
+  .rv-gate-svg.up {
+    top: -0.25em;   
+    left: 50%; 
+    transform: translate(calc(-50% - 0.5em), 0);
+  }
+
+  .rv-gate-svg.down {
+    bottom: -0.25em;   
+    left: 50%; 
+    transform: translate(calc(-50% + 0.5em), 0);
+  }
+
+  .rv-gate-svg.left {
+    top: 50%;
+    left: -0.25em;
+    right: auto;
+    transform: translateY(-50%);
+  }
+
+  .rv-gate-svg.right {
+    top: 50%;
+    right: -0.25em;
+    left: auto;
+    transform: translateY(-50%);
+  }
+}
+
+/* =================================================================== */ 
+/* 10. GATE STATE ENGINE (Empty vs Connected filling parameters) */
+.rv-container {
+  /* Standard static port vector frame state */
+  .rv-gate-svg circle {
+    fill: var(--background-secondary); 
+    stroke: var(--rv-line);
+    stroke-width: var(--rv-line-width);
+  }
+
+  /* Activated connected connection state injecting dynamic opacity blending math */
+  .rv-gate-svg.is-connected circle {
+    fill: color-mix(in srgb, var(--rv-line), transparent 40%);
+    stroke: var(--rv-line);
+    stroke-width: var(--rv-line-width);
+  }
+
+  /* Focus illumination boost compounding glow filtering on active node paths */
+  .item:hover .rv-gate-svg.is-connected circle {
+    fill: var(--rv-line); 
+    filter: drop-shadow(0 0 0.3em var(--rv-line)); 
+  }
+}
+
+/* =================================================================== */
+/* 11. GROUP BADGE (PLUS MINUS) (Tactile switch) */
+.rv-container {
+  .item.rv-first-in-group .rv-plusminus {
+    position: relative; 
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+
+    top: 0;
+    right: 0;
+    margin: 0 auto 0.2em auto; 
+    
+    /* 🌟 FIX: Force explicit fit-content geometry boundary metrics */
+    width: fit-content;
+    min-width: max-content;
+    height: auto;
+    
+    /* 🌟 FIX: Added padding air bounds (0.65em) to prevent the text thread from hitting borders */
+    padding: 0.18em 0.65em; 
+    z-index: 10;
+    
+    border: 1.5px solid var(--border-color); 
+    border-radius: 1.5em; 
+    
+    /* 🌟 COMPACT FONTS SCHEMAS (Cleaned up letter-spacing squeeze) */
+    font-family: var(--font-interface), "Arial Narrow", -apple-system-short-monospace, sans-serif;
+    font-stretch: condensed;       
+    font-size: calc(var(--rv-font-size) * 0.85); 
+    font-weight: 800;    
+    line-height: 1;
+    
+    break-inside: avoid;
+    -webkit-column-break-inside: avoid;
+    white-space: nowrap;
+    
+    color: var(--text-muted);
+    cursor: pointer;
+    background-color: var(--rv-bg-color);
+    box-shadow: 0 0.1em 0.25em rgba(0, 0, 0, 0.15); 
+    
+    transform: scale(1);
+    transition: background-color var(--glow-speed) ease-out,
+                border-color var(--glow-speed) ease-out,
+                color var(--glow-speed) ease-out,
+                transform var(--glow-speed) ease-out;
+  }
+
+  .item.rv-first-in-group .rv-plusminus:hover {
+    background-color: var(--interactive-accent); 
+    border-color: var(--interactive-accent);
+    color: white;
+    transform: var(--rv-link-transform);
+  }
+}
+
+/* =================================================================== */
+/* 12. INFO BUTTON & INTERACTIVE HIDDEN SNAPSHOT LAYOUT */
+.rv-container {
+  .rv-info-btn {
+    position: absolute;
+    top: -0.4em;
+    right: -1.3em;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    border: 0.06em solid;
+    z-index: 10;
+    font-size: calc(var(--rv-font-size) * 0.95);
+    font-weight: 999;
+    color: var(--text-accent); 
+    background-color: var(--rv-bg-color);
+    text-align: center;
+    cursor: pointer;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--glow-speed) ease-out;
+  }
+
+  .rv-info-btn:hover {
+    cursor: pointer;
+    color: var(--text-on-accent, white);
+    background: var(--text-accent);
+    border-color: var(--text-accent);
+    transform: translateY(-1px) scale(1.08);
+    filter: saturate(1.15);
+    box-shadow:
+      0 0 0 0.25em color-mix(in srgb, var(--text-accent) 25%, transparent),
+      0 0.3em 1em color-mix(in srgb, var(--text-accent) 35%, transparent);
+  }
+
+  .rv-info-hover {
+    position: absolute; 
+    z-index: var(--layer-menu);
+    pointer-events: none;
+    background-color: var(--rv-bg-color);
+    border: 0.08em solid var(--border-color);
+    padding: 0.45em 0.75em;
+    border-radius: 0.3em;
+    
+    @media (hover: hover) and (pointer: fine) {
+      box-shadow: 0 0.15em 0.6em rgba(0, 0, 0, 0.25);
+    }
+  }
+
+  .rv-info-hover.is-measuring {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .rv-info-hover .popup-title {
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+
+  /* --- INTERACTIVE POPUP MASTER SHELL CONSTRAINTS --- */
+  .rv-info-hover.active-list.rv-ignored-popup-shell {
+    pointer-events: auto;
+    padding: 0.5em 0.4em;
+    display: flex;
+    flex-direction: column;
+    gap: 0px;
+    background-color: var(--rv-bg-color);
+    border: var(--rv-link-border-hovered);
+    backdrop-filter: var(--rv-blur);
+    -webkit-backdrop-filter: var(--rv-blur);
+    box-shadow: var(--rv-link-box-shadow);
+  }
+
+  /* --- SUBHEADER STAMP CELL ROUTING --- */
+  .rv-ignored-header-wrapper {
+    width: 100%;
+    text-align: left;
+    padding: 0 0.2em 0.2em 0.2em;
+    border-bottom: 1px solid var(--border-line, rgba(128, 128, 128, 0.15));
+    margin-bottom: 0.6em;
+  }
+
+  .rv-ignored-header-text {
+    font-size: calc(var(--rv-font-size) * 0.8);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: inline-block;
+  }
+
+  /* --- PURE ISOLATED NON-GRID LIST BLOCKS --- */
+  .rv-ignored-pure-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    padding: 0;
+    margin: 0 0 0.4em 0;
+    position: relative;
+    z-index: 20;
+  }
+
+  /* 🌟 FIXED SPECIFICITY: By targeting '.rv-ignored-pure-group .rv-ignored-pure-btn', 
+     we override general button styles completely naturally without using !important */
+  .rv-ignored-pure-group .rv-ignored-pure-btn {
+    position: relative;
+    margin: 0 0 0.2em 0; 
+    cursor: pointer;
+    font-size: var(--rv-font-size);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 25;
+  }
+
+  .rv-ignored-pure-container {
+    display: none; 
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    padding-left: 0.6em;
+    margin: 0;
+    box-sizing: border-box;
+  }
+
+  .rv-ignored-pure-container.is-visible {
+    display: flex;
+  }
+
+  .rv-ignored-pure-item {
+    margin: 0;
+    padding: 0.15em 0;
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+    box-sizing: border-box;
+  }
+
+  /* 🌟 FIXED SPECIFICITY: Deep structural nesting ensures layout overrides 
+     remain clean, modular, and 100% compliant with Obsidian review guidelines */
+  .rv-ignored-pure-item .rv-ignored-note-link {
+    transform: none; 
+    margin: 0;
+    text-align: left;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.15em 0.4em; 
+    border: 1px solid transparent; 
+    border-radius: 4px;
+    transition: all var(--glow-speed) ease-out;
+  }
+
+  .rv-ignored-pure-item .rv-ignored-note-link:hover {
+    border: var(--rv-link-border-hovered);
+    box-shadow: var(--rv-link-box-shadow);
+    background-color: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+  }
+
+  .rv-ignored-pure-item .rv-gate-svg {
+    display: none;
+  }
+}
+
+
+/* =================================================================== */
+/* 13. INSTRUCTIONAL WELCOME FRAME  */
+.rv-container {
+  .rv-welcome-container {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2em;
+    box-sizing: border-box;
+    text-align: center;
+  }
+
+  .rv-welcome-text {
+    margin: 0;
+    max-width: 21.5em; /* Constrains text width gracefully inside standard sidebar widths */
+    color: var(--text-muted);
+    font-size: calc(var(--rv-font-size)* 1.2);
+    line-height: 1.5;
+  }
+}
+
+/* =================================================================== */
+/* 14. LEFT DRAWER DWELL-EXPAND (Generisk for lower & right)            */
+/* =================================================================== */
+.rv-container.rv-drawer-portal-backdrop {
+  z-index: 20;
+  background-color: color-mix(in srgb, var(--background-secondary), transparent 28%);
+  backdrop-filter: blur(0.45em);
+  -webkit-backdrop-filter: blur(0.45em);
+  border: none;
+  border-radius: 0.5em;
+  box-shadow: 0.4em 0.4em 1.4em rgba(0, 0, 0, 0.12);
+  position: fixed;
+  box-sizing: border-box;
+  height: auto;
+  pointer-events: none;
+}
+
+.view-content.rv-container.rv-portal-svg-host {
+  z-index: 21;
+  pointer-events: none;
+  background: transparent;
+  overflow: visible;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  svg.rv-svg-layer {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.rv-container.rv-drawer-portal {
+  position: fixed;
+  height: auto;
+  background: transparent;
+  z-index: 22;
+  padding: 0;
+  width: fit-content;
+  max-width: min(85vw, 960px);
+  box-sizing: border-box;
+
+  :is(.rv-area.lower, .rv-area.right).is-drawer-expanded {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 0;
+    -webkit-mask-image: none;
+    mask-image: none;
+
+    .rv-columns {
+      width: var(--rv-locked-col-width, clamp(5em, 22cqw, 12em));
+      max-width: var(--rv-locked-col-width, clamp(5em, 22cqw, 12em));
+      flex-shrink: 0;
+    }
+  }
+
+  .rv-area.lower.is-drawer-expanded {
+    gap: 0.35em;
+    padding: 0.35em 0.5em var(--rv-lower-padding-bottom) 0.5em;
+  }
+
+  .rv-area.right.is-drawer-expanded {
+    gap: 0.4em;
+    padding: 0.35em 0.5em 0.35em 1.2em;
+  }
+}
