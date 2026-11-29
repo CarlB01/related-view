@@ -1,18 +1,18 @@
 [![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-%23483699.svg?logo=obsidian&logoColor=white)](https://obsidian.md)
-[![Available in Community Plugins](https://img.shields.io/badge/Obsidian-Community%20Plugins-success)](https://obsidian.md/plugins?search=Related-nodes)
-[![Release](https://img.shields.io/github/v/release/CarlB01/Related-nodes)](https://github.com/CarlB01/Related-nodes/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/CarlB01/Related-nodes/blob/master/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/CarlB01/Related-nodes/total)](https://github.com/CarlB01/Related-nodes/releases)
-[![Stars](https://img.shields.io/github/stars/CarlB01/Related-nodes)](https://github.com/CarlB01/Related-nodes/stargazers)
+[![Available in Community Plugins](https://img.shields.io/badge/Obsidian-Community%20Plugins-success)](https://obsidian.md/plugins?search=related-view)
+[![Release](https://img.shields.io/github/v/release/CarlB01/related-view)](https://github.com/CarlB01/related-view/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/CarlB01/related-view/blob/master/LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/CarlB01/related-view/total)](https://github.com/CarlB01/related-view/releases)
+[![Stars](https://img.shields.io/github/stars/CarlB01/related-view)](https://github.com/CarlB01/related-view/stargazers)
 
 # ✨ Related nodes for Obsidian
-The successor of 'myBrain', Relatedview is a bidirectional structural graph network that maps, classifies, and visualizes connections within your vault using 'theBrain.com' rules. It maps, classifies, and visualizes connections within your vault in real-time. Built specifically for users who need instant relational awareness without heavy database overhead.
+The successor of 'myBrain', 'related-view' is a bidirectional structural graph network that maps, classifies, and visualizes connections within your vault using 'theBrain.com' rules. It maps, classifies, and visualizes connections within your vault in real-time. Built specifically for users who need instant relational awareness without heavy database overhead.
 
 > "Structure is liberation. Your notes belong to you, and your graph should think the way you do."
 
 ---
 
-## 🚀 Features as migrated from myBrain:
+## 🚀 Features (as migrated from myBrain):
 
 This update introduces automated Obsidian setting compliance and an advanced interactive inspection panel for hidden vault tracking.
 
@@ -42,11 +42,11 @@ This update introduces automated Obsidian setting compliance and an advanced int
 ### Option 2: BRAT (beta/testing)
 * Install the `BRAT` plugin from Community Plugins.
 * Go to BRAT settings -> Add Beta Plugin.
-* Paste this repository URL: `https://github.com/CarlB01/Related-nodes`
+* Paste this repository URL: `https://github.com/CarlB01/related-view`
 
 ### Option 3: Manual installation
 * Download the latest release (`main.js`, `manifest.json`, `styles.css`).
-* Create a folder named `Related-nodes` inside your vault under `.obsidian/plugins/`.
+* Create a folder named `related-view` inside your vault under `.obsidian/plugins/`.
 * Move the downloaded files into that folder and restart Obsidian.
 
 ---
@@ -66,7 +66,7 @@ Related nodes automatically organizes your vault relative to your active note ba
 💡 **Smart Link Direction:** You don't need to worry about link directionality for hierarchies. Whether a parent links down to a child, or a child links up to a parent, myBrain automatically resolves the relationship and routes them into the correct semantic quadrants.
 
 ### 2. Configure Your Note Properties (Optional)
-To tell myBrain explicitly how notes are related, add these keys to your note's properties (YAML frontmatter):
+To tell related-view explicitly how notes are related, add these keys to your note's properties (YAML frontmatter):
 
 ```yaml
 ---
@@ -84,7 +84,7 @@ You can open the semantic graph view in two ways:
 * **Method 1 (Fastest):** Click the ✨ (**Sparkle**) icon in your Obsidian left ribbon/toolbar.
 * **Method 2:** Open the command palette (`Ctrl+P` or `Cmd+P`), type `Related nodes: Open semantic graph view`, and press Enter.
 
-*Tip: Drag and drop the opened myBrain tab anywhere you like in your workspace sidebar or main layout!*
+*Tip: Drag and drop the opened related-view tab anywhere you like in your workspace sidebar or main layout!*
 
 ---
 
@@ -121,10 +121,10 @@ When a quadrant contains many nodes of the same type, they can optionally be **c
 
 ## ⚡ Technical Core & Architecture
 
-Unlike traditional graph views that treat your vault as a heavy database requiring constant query-chain parsing, **myBrain operates as an on-demand memory network**. It functions as a lightweight logical overlay, translating native Obsidian cache footprints into structured visual matrices.
+Unlike traditional graph views that treat your vault as a heavy database requiring constant query-chain parsing, **related-view operates as an on-demand memory network**. It functions as a lightweight logical overlay, translating native Obsidian cache footprints into structured visual matrices.
 
 ### 💨 Near-Instant Cache Performance
-* **No Database Bottlenecks:** `myBrain` interfaces directly with Obsidian's internal memory maps, bypassing external indexing threads entirely.
+* **No Database Bottlenecks:** `related-view` interfaces directly with Obsidian's internal memory maps, bypassing external indexing threads entirely.
 * **Constant-Time Filtering:** All property mappings and tag trajectories are processed into lightning-fast lookup tables. Searching for rules takes a fraction of a microsecond.
 * **Smart Connection Mapping:** While analyzing overlapping cross-network paths naturally requires a deep check, the inner-loop is optimized down to raw dictionary pointers (`resolvedLinks[A]?.[B]`) to protect your CPU.
 
@@ -142,7 +142,7 @@ If your existing structure is Excalibrain-friendly and front-matter based there 
 Respects your existing tag-based font colors, customized icons, and core appearance settings natively out of the box. (Consider [re-supercharged links](https://github.com/CarlB01/re-supercharged-links) with support for light/dark mode - and more).
 
 ### Dynamic Top-to-Bottom Column Wrapping
-Unlike standard horizontal CSS flex layouts, myBrain utilizes CSS Multi-column layout containers inside its responsive areas. 
+Unlike standard horizontal CSS flex layouts, related-view utilizes CSS Multi-column layout containers inside its responsive areas. 
 * **Design Intent:** This enforces a strict top-to-bottom, left-to-right newspaper-style wrapping for clustered note groups, preserving structural hierarchy without hardcoding element heights.
 * **Obsidian Partial Support Mitigation:** To fully shield the layout engine from edge-case Chromium reflow bugs during high-frequency tab swaps, the plugin encapsulates this layout using a protective off-screen render curtain (`.is-calculating`) combined with strict element containment rules (`break-inside: avoid`). This ensures flawless geometric coordinate tracking across both desktop and mobile viewports.
 
@@ -154,13 +154,13 @@ This repository triggers an automated notice during the Obsidian community submi
 
 ### 🛡️ Dual-Layer Exclusion Architecture (Critical Distinction)
 
-To guarantee both maximum privacy and deep relational integrity, `myBrain` operates using a strict two-layer filtering architecture. It is vital to distinguish how these layers handle data:
+To guarantee both maximum privacy and deep relational integrity, `related-view` operates using a strict two-layer filtering architecture. It is vital to distinguish how these layers handle data:
 
 1. **Layer 1: Obsidian Core Exclusion (`metadataCache.isTargetIgnored`)**
    - **Behavior:** Files matching Obsidian's global "Excluded files" app settings are intercepted *before* graph indexing occurs. 
    - **Impact:** These records are completely blocked from entering the plugin's environment. They are never instantiated as `Node` memory models, carry zero performance footprint, and **will not appear** in the `Hidden / Cause` inspection popup because they do not exist inside the plugin's data cache.
 
-2. **Layer 2: Custom myBrain Blacklist Filters (`ignoreTags` / `ignoreNameFragments`)**
+2. **Layer 2: Custom related-view Blacklist Filters (`ignoreTags` / `ignoreNameFragments`)**
    - **Behavior:** Files that are part of the active graph network but match your custom plugin rules (e.g., `#private` or `@` fragments) are captured dynamically during relationship mapping.
    - **Impact:** These notes are gracefully suppressed from the main visual quadrants, stored in an isolated, pre-compiled tracking cache (`ignoredNotes`), and are **exclusively compiled** inside the interactive `Hidden / Cause` panel for telemetry inspection.
 
@@ -178,7 +178,7 @@ However, as the years passed, it became clear that a graph framework bolted onto
 
 When Zsolt hinted at gatherings that it was time for a native implementation to take over, I accepted the challenge. I went back to the drawing board—mapping out how nodes could dynamically project into strict semantic quadrants without sacrificing speed.
 
-**myBrain** is the result: a clean, uncompromising, lightning-fast native implementation designed to bring cognitive structure back to the user on their own terms.
+**related-view** is the result: a clean, uncompromising, lightning-fast native implementation designed to bring cognitive structure back to the user on their own terms.
 
 ---
 
