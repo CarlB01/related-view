@@ -1,19 +1,18 @@
 [![Obsidian Plugin](https://img.shields.io/badge/Obsidian-Plugin-%23483699.svg?logo=obsidian&logoColor=white)](https://obsidian.md)
-[![Available in Community Plugins](https://img.shields.io/badge/Obsidian-Community%20Plugins-success)](https://obsidian.md/plugins?search=myBrain)
-[![Release](https://img.shields.io/github/v/release/CarlB01/myBrain)](https://github.com/CarlB01/myBrain/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/CarlB01/myBrain/blob/master/LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/CarlB01/myBrain/total)](https://github.com/CarlB01/myBrain/releases)
-[![Stars](https://img.shields.io/github/stars/CarlB01/myBrain)](https://github.com/CarlB01/myBrain/stargazers)
+[![Available in Community Plugins](https://img.shields.io/badge/Obsidian-Community%20Plugins-success)](https://obsidian.md/plugins?search=Related-nodes)
+[![Release](https://img.shields.io/github/v/release/CarlB01/Related-nodes)](https://github.com/CarlB01/Related-nodes/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/CarlB01/Related-nodes/blob/master/LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/CarlB01/Related-nodes/total)](https://github.com/CarlB01/Related-nodes/releases)
+[![Stars](https://img.shields.io/github/stars/CarlB01/Related-nodes)](https://github.com/CarlB01/Related-nodes/stargazers)
 
-# 🧠 myBrain for Obsidian
-
-myBrain is a high-velocity, bidirectional structural graph network that maps, classifies, and visualizes connections within your vault in real-time. Built specifically for users who need instant relational awareness without heavy database overhead.
+# ✨ Related nodes for Obsidian
+The successor of 'myBrain', Relatedview is a bidirectional structural graph network that maps, classifies, and visualizes connections within your vault using 'theBrain.com' rules. It maps, classifies, and visualizes connections within your vault in real-time. Built specifically for users who need instant relational awareness without heavy database overhead.
 
 > "Structure is liberation. Your notes belong to you, and your graph should think the way you do."
 
 ---
 
-## 🚀 What's New in v1.0.50
+## 🚀 Features as migrated from myBrain:
 
 This update introduces automated Obsidian setting compliance and an advanced interactive inspection panel for hidden vault tracking.
 
@@ -22,16 +21,7 @@ This update introduces automated Obsidian setting compliance and an advanced int
 - **Dynamic Rule Grouping:** Suppressed nodes matching your plugin blacklist filters are compiled in memory and instantly partitioned into isolated dropdown clusters inside the popup panel based on the exact rule that filtered them (e.g., specific `#tags` or filename `@fragments`).
 - **Scan-Speed Layout Protection:** Completely refactored the vector line tracing boundaries. By pre-computing area dimensions exactly once per paint loop, the graph guarantees high-velocity scroll operations and completely eradicates phantom clipping trimmings.
 
-### ⚡ Previous Highlights (v1.0.47)
-- **Seamless Zooming:** Vector lines now recalculate perfectly when using pinch-to-zoom on Mac trackpads or changing application font sizes.
-- **Popout Windows:** Full native support for dragging the graph view out into its own detached, standalone Obsidian window.
-- **Better Mobile Touch:** Improved mobile touch highlighting and completely fixed the annoying iOS "ghost hover" bug where Safari remembered old touches.
-
 ---
-
-Unlike standard chaotic force-directed link graphs, **myBrain** is a highly structured semantic graph view built for speed, clarity and large vaults. It layouts your notes using a predictable, clean layout matrix relative to your active focused note.
-
-All node partitions, column expansions, and connections are built inside a 100% Hardware-Accelerated CSS Grid. Bypasses text-parsing chains and heavy canvas layers via an O(1) Just-In-Time (JIT) memory mesh.
 
 **Typical display**
 
@@ -46,30 +36,30 @@ All node partitions, column expansions, and connections are built inside a 100% 
 ## 📦 Installation
 
 ### Option 1: Community Plugins (recommended)
-* Search for `myBrain` in Obsidian's Community Plugins.
+* Search for `Related nodes` in Obsidian's Community Plugins.
 * Click **Install** and then **Enable**.
 
 ### Option 2: BRAT (beta/testing)
 * Install the `BRAT` plugin from Community Plugins.
 * Go to BRAT settings -> Add Beta Plugin.
-* Paste this repository URL: `https://github.com/CarlB01/myBrain`
+* Paste this repository URL: `https://github.com/CarlB01/Related-nodes`
 
 ### Option 3: Manual installation
 * Download the latest release (`main.js`, `manifest.json`, `styles.css`).
-* Create a folder named `mybrain` inside your vault under `.obsidian/plugins/`.
+* Create a folder named `Related-nodes` inside your vault under `.obsidian/plugins/`.
 * Move the downloaded files into that folder and restart Obsidian.
 
 ---
 
 ## 🚀 Quick Start Guide
 
-Get up and running with **myBrain** in less than 2 minutes. The plugin works automatically with your existing links, but you can unlock its full power using note properties (frontmatter).
+Get up and running with **Related nodes** in less than 2 minutes. The plugin works automatically with your existing links, but you can unlock its full power using note properties (frontmatter).
 
 ### 1. The 5-Minute Layout Map
-myBrain automatically organizes your vault relative to your active note based on how you link them:
+Related nodes automatically organizes your vault relative to your active note based on how you link them:
 
 * **Parents:** Add links to your parent notes in the frontmatter properties.
-* **Friends:** Lateral peer connections. *Note: Unlike ExcaliBrain, notes do not become friends just by linking to each other. Instead, it is enough that **just one** of the notes explicitly defines the other as a friend in its properties.*
+* **Friends:** Lateral peer connections. *Note: It is enough that **just one** of the notes explicitly defines the other as a friend in its properties.*
 * **Siblings:** Notes that share the exact same parent note. *Note: You do not define siblings manually; myBrain calculates and computes them automatically based on shared parents.*
 * **Children:** Standard forward links present inside your body text, or explicitly defined child properties.
 
@@ -86,13 +76,13 @@ friends: [[My Friend Note]]
 ---
 ```
 
-*(You can customize these property names under **Settings → myBrain** if you prefer using `up`, `down`, `peer`, etc.).*
+*(You can customize these property names under **Settings → Related nodes** if you prefer using `up`, `down`, `peer`, etc.).*
 
 ### 3. Open the View
 You can open the semantic graph view in two ways:
 
 * **Method 1 (Fastest):** Click the ✨ (**Sparkle**) icon in your Obsidian left ribbon/toolbar.
-* **Method 2:** Open the command palette (`Ctrl+P` or `Cmd+P`), type `myBrain: Open semantic graph view`, and press Enter.
+* **Method 2:** Open the command palette (`Ctrl+P` or `Cmd+P`), type `Related nodes: Open semantic graph view`, and press Enter.
 
 *Tip: Drag and drop the opened myBrain tab anywhere you like in your workspace sidebar or main layout!*
 
