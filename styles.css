@@ -912,6 +912,10 @@
   }
 }
 
+.rv-container rv-area-placeholder {
+  visibility: hidden;
+}
+
 .rv-container.rv-drawer-portal {
   position: fixed;
   height: auto;
@@ -929,6 +933,7 @@
     justify-content: flex-start;
     box-sizing: border-box;
     width: max-content;
+    height: auto;
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;

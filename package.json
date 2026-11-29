@@ -1,6 +1,6 @@
 {
   "name": "related-view",
-  "version": "1.1.10",
+  "version": "1.1.11",
   "description": "A semantic network graph displaying notes in structured Parents, Children, Friends, and Siblings quadrants.",
   "main": "main.js",
   "devDependencies": {
@@ -14,7 +14,7 @@
     "typescript-eslint": "^8.0.0"
   },
   "scripts": {
-    "version": "node bump.mjs",
+    "bump": "node bump.mjs",
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production"
   }
