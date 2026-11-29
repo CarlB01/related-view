@@ -5,7 +5,7 @@
 [![Downloads](https://img.shields.io/github/downloads/CarlB01/related-view/total)](https://github.com/CarlB01/related-view/releases)
 [![Stars](https://img.shields.io/github/stars/CarlB01/related-view)](https://github.com/CarlB01/related-view/stargazers)
 
-# ✨ Related nodes for Obsidian
+# ✨ Related-View for Obsidian
 The successor of 'myBrain', 'related-view' is a bidirectional structural graph network that maps, classifies, and visualizes connections within your vault using 'theBrain.com' rules. It maps, classifies, and visualizes connections within your vault in real-time. Built specifically for users who need instant relational awareness without heavy database overhead.
 
 > "Structure is liberation. Your notes belong to you, and your graph should think the way you do."
@@ -135,16 +135,11 @@ Unlike traditional graph views that treat your vault as a heavy database requiri
 
 > 📖 **Deep Dive:** Looking for the unvarnished engineering truths, data structures, and edge-case handling? Read the comprehensive [Technical Description](./technical%20description.md).
 
-### Excalibrain-like structure
-If your existing structure is Excalibrain-friendly and front-matter based there would be little or no rewrites necessary.
-
-### Supercharged Links Ready
+### Re-supercharged Links Ready
 Respects your existing tag-based font colors, customized icons, and core appearance settings natively out of the box. (Consider [re-supercharged links](https://github.com/CarlB01/re-supercharged-links) with support for light/dark mode - and more).
 
 ### Dynamic Top-to-Bottom Column Wrapping
 Unlike standard horizontal CSS flex layouts, related-view utilizes CSS Multi-column layout containers inside its responsive areas. 
-* **Design Intent:** This enforces a strict top-to-bottom, left-to-right newspaper-style wrapping for clustered note groups, preserving structural hierarchy without hardcoding element heights.
-* **Obsidian Partial Support Mitigation:** To fully shield the layout engine from edge-case Chromium reflow bugs during high-frequency tab swaps, the plugin encapsulates this layout using a protective off-screen render curtain (`.is-calculating`) combined with strict element containment rules (`break-inside: avoid`). This ensures flawless geometric coordinate tracking across both desktop and mobile viewports.
 
 ---
 
@@ -168,21 +163,19 @@ To guarantee both maximum privacy and deep relational integrity, `related-view` 
 
 ---
 
-## 📰 The Backstory & Legacy
+## 📰 The Backstory & Legacy - rethinking my 'myBrain' branding.
 
-For decades, the semantic power of mapping information into strict **Parents, Children, Friends, and Siblings** relationships belonged to closed, proprietary database silos. As a healthcare professional, I depended on this structured mode of thought every day.
+As i began on 'myBrain' in spring 2026, developing a living 'theBrain' inside obsidian, it's name sibling 'excalibrain' had been dormant and not receiving any real attention for several years. I thought that was the end for excalibrain, and this was the time for taking action Hence the 'myBrain' id/name. A few months later the REAL successor of theBrain was launched. I also discovered another add-on, 'theBrain.ai'. For these two reasons, I went back to the original idea of making a somewhat 'generic' add-on. To blend in. like "Calendar", or "canvas". 
 
-When Licat and Silver launched Obsidian, it felt like home. When Zsolt introduced *ExcaliBrain*, it was a revelation. I even had the privilege of collaborating briefly with Zsolt to help adapt its behavior to real-world semantic workflows.
+So, do we need ANOTHER graph plugin? I think so, for the time being. 
+I just want to have a real, simple, graph-like structure in my side panel with as much readable link information as possible. The built-in node-graph is too minimalistic, others graps are sometimes too complex (or too slow), and requires too much screen space. To me, then, there is only two options: An outlining system, like Licat and Silver's **Dynalist**, and **theBrain** by Harlan and the creators of TheBrain.
 
-However, as the years passed, it became clear that a graph framework bolted onto a heavy vector drawing canvas (*Excalidraw*) introduced rigid limitations. It restricted downstream interface interactions and made dynamic scaling harder than necessary.
+What next? Well, I have delivered on coloring lines and connections. 
+Then the styling of links forced another decision, and I want for a re-supercharged links plugin. "My side project". It was a real time eater, but the result is nice? 
 
-When Zsolt hinted at gatherings that it was time for a native implementation to take over, I accepted the challenge. I went back to the drawing board—mapping out how nodes could dynamically project into strict semantic quadrants without sacrificing speed.
+## future plan
 
-**related-view** is the result: a clean, uncompromising, lightning-fast native implementation designed to bring cognitive structure back to the user on their own terms.
-
----
-
-## 🔮 Roadmap & Future Horizons
+My love for graph building will keep me here as long as it takes, and I will try to make this plugin as useful to obsidian and the community as I can.
 
 - [x] Colorize Lines & Gates: This update adds colorization for relationship lines and gate nodes, improving readability and direction-scanning in dense graphs. (v1.0.38). 
 - [ ] Interactive context popup menus to add parents/children on the fly.
