@@ -1,7 +1,7 @@
 {
   "id": "related-view",
-  "name": "related-view",
-  "version": "1.1.9",
+  "name": "Related View",
+  "version": "1.1.10",
   "minAppVersion": "1.13.0",
   "description": "A semantic network graph displaying notes in structured Parents, Children, Friends, and Siblings quadrants.",
   "author": "CarlB01",

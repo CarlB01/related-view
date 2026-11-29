@@ -1,14 +1,14 @@
 import { NetworkGraph } from "../data/NetworkGraph.js";
-import MyBrainPlugin from "../main.js";
+import RelatedViewPlugin from "../main.js";
 import { RV } from "../utils/constants.js";
 import { Platform } from "obsidian";
 
 export class PopupManager {
   public activeInfoPopup: HTMLElement | null = null;
   private containerEl: HTMLElement;
-  private plugin: MyBrainPlugin;
+  private plugin: RelatedViewPlugin;
 
-  constructor(containerEl: HTMLElement, plugin: MyBrainPlugin) {
+  constructor(containerEl: HTMLElement, plugin: RelatedViewPlugin) {
     this.containerEl = containerEl;
     this.plugin = plugin;
   }

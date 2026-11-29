@@ -1,4 +1,4 @@
-// myBrain: src/scl-bridge.ts
+// Related View: src/scl-bridge.ts
 
 import { App, TFile } from "obsidian";
 
@@ -114,7 +114,7 @@ export class SclBridge {
 	}
 
 	/**
-	 * On-demand styling når MyBrain oppretter et DOM-element etter at batchen har kjørt.
+	 * On-demand styling når Related View oppretter et DOM-element etter at batchen har kjørt.
 	 * Bruker den allerede oppvarmede cachen (~1–2 µs) og stempler elementet som ferdig.
 	 */
 	public styleLinkElement(linkEl: HTMLElement, file: TFile, visibleText: string): void {

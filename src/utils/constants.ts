@@ -1,5 +1,5 @@
 /**
- * Global Constants Dictionary for myBrain Graph Nodes Network.
+ * Global Constants Dictionary for Related View Graph Nodes Network.
  * Structured cleanly into architectural categories for production release.
  * Strictly strictly typed and frozen via TypeScript literal casting to ensure 0% undefined/any footprint.
  */
@@ -7,15 +7,15 @@ export const RV = {
   // ==========================================================================
   // Obsidian View Identifiers
   // ==========================================================================
-  VIEW_TYPE: 'mybrain-view',
-  DISPLAY_TEXT: 'myBrain',
+  VIEW_TYPE: 'related-view',
+  DISPLAY_TEXT: 'relatedView',
   ICON: 'sparkle',
 
   // ==========================================================================
   // High-Level DOM Containers
   // ==========================================================================
   CONTAINER: 'rv-container',
-  MYBRAIN_CONTAINER: 'rv-container',
+  RELATED_VIEW_CONTAINER: 'rv-container',
   SVG_LAYER: 'rv-svg-layer',
   DRAWER_EXPANDED: 'is-drawer-expanded',
   DRAWER_UNLOCK: 'rv-drawer-unlock',

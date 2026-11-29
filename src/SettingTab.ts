@@ -1,34 +1,34 @@
 import { App, debounce, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 import { RV } from "./utils/constants.js"
-import MyBrainPlugin from "./main.js";
-import { MyBrainView } from "./view/view.js";
+import RelatedViewPlugin from "./main.js";
+import { RelatedView } from "./view/view.js";
 import { StringUtils } from "./utils/StringUtils.js";
 
 export class SettingTab extends PluginSettingTab {
-  plugin: MyBrainPlugin;
+  plugin: RelatedViewPlugin;
 
   // Obsidian-native debounce wrapper (no manual timers).
   private readonly debouncedRefresh: () => void;
 
-  constructor(app: App, plugin: MyBrainPlugin) {
+  constructor(app: App, plugin: RelatedViewPlugin) {
     super(app, plugin);
     this.plugin = plugin;
 
     this.debouncedRefresh = debounce(
-      () => { void this.refreshAllMyBrainViews(); },
+      () => { void this.refreshAllRelatedViews(); },
       220,
       true // reset timer on repeated calls
     );
   }
 
-  private async refreshAllMyBrainViews(): Promise<void> {
+  private async refreshAllRelatedViews(): Promise<void> {
     if (this.plugin.networkGraph?.noteCache) {
       this.plugin.networkGraph.noteCache.clear();
     }
 
     const leaves = this.app.workspace.getLeavesOfType(RV.VIEW_TYPE);
     for (const leaf of leaves) {
-      if (!(leaf.view instanceof MyBrainView)) continue;
+      if (!(leaf.view instanceof RelatedView)) continue;
       const myView = leaf.view;
       const activeFile = this.app.workspace.getActiveFile();
       if (!activeFile) continue;
@@ -207,7 +207,7 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
 
     // Immediate for toggles, debounced for text typing.
     if (toggleKeys.has(key)) {
-      await this.refreshAllMyBrainViews();
+      await this.refreshAllRelatedViews();
     } else {
       this.debouncedRefresh();
     }

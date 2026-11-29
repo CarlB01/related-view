@@ -1,4 +1,4 @@
-# Contributing to myBrain
+# Contributing to Related View
 
 Thank you for your interest in improving this plugin! Contributions from the community are highly welcome. 
 

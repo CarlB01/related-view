@@ -10,6 +10,9 @@ The successor of 'myBrain', 'related-view' is a bidirectional structural graph n
 
 > "Structure is liberation. Your notes belong to you, and your graph should think the way you do."
 
+Your settings are automatically migrated to Related Notes from myBrain as long as they both are installed. 
+
+
 ---
 
 ## 🚀 Features (as migrated from myBrain):
@@ -25,11 +28,11 @@ This update introduces automated Obsidian setting compliance and an advanced int
 
 **Typical display**
 
-<img src="images/mybrain2.gif" alt="myBrain typical display" style="max-width: 100%; width: 500px; height: auto; border-radius: 8px;">
+<img src="images/mybrain2.gif" alt="Related View typical display" style="max-width: 100%; width: 500px; height: auto; border-radius: 8px;">
 
 **In a crowded environment**
 
-<img src="images/mybraindemo.gif" alt="myBrain denser example" style="max-width: 100%; width: 500px; height: auto; border-radius: 8px;">
+<img src="images/mybraindemo.gif" alt="Related View denser example" style="max-width: 100%; width: 500px; height: auto; border-radius: 8px;">
 
 ---
 
@@ -60,10 +63,10 @@ Related nodes automatically organizes your vault relative to your active note ba
 
 * **Parents:** Add links to your parent notes in the frontmatter properties.
 * **Friends:** Lateral peer connections. *Note: It is enough that **just one** of the notes explicitly defines the other as a friend in its properties.*
-* **Siblings:** Notes that share the exact same parent note. *Note: You do not define siblings manually; myBrain calculates and computes them automatically based on shared parents.*
+* **Siblings:** Notes that share the exact same parent note. *Note: You do not define siblings manually; Related View calculates and computes them automatically based on shared parents.*
 * **Children:** Standard forward links present inside your body text, or explicitly defined child properties.
 
-💡 **Smart Link Direction:** You don't need to worry about link directionality for hierarchies. Whether a parent links down to a child, or a child links up to a parent, myBrain automatically resolves the relationship and routes them into the correct semantic quadrants.
+💡 **Smart Link Direction:** You don't need to worry about link directionality for hierarchies. Whether a parent links down to a child, or a child links up to a parent, Related View automatically resolves the relationship and routes them into the correct semantic quadrants.
 
 ### 2. Configure Your Note Properties (Optional)
 To tell related-view explicitly how notes are related, add these keys to your note's properties (YAML frontmatter):
@@ -163,7 +166,7 @@ To guarantee both maximum privacy and deep relational integrity, `related-view` 
 
 ---
 
-## 📰 The Backstory & Legacy - rethinking my 'myBrain' branding.
+## 📰 The Backstory & Legacy - rethinking the 'myBrain' branding.
 
 As i began on 'myBrain' in spring 2026, developing a living 'theBrain' inside obsidian, it's name sibling 'excalibrain' had been dormant and not receiving any real attention for several years. I thought that was the end for excalibrain, and this was the time for taking action Hence the 'myBrain' id/name. A few months later the REAL successor of theBrain was launched. I also discovered another add-on, 'theBrain.ai'. For these two reasons, I went back to the original idea of making a somewhat 'generic' add-on. To blend in. like "Calendar", or "canvas". 
 

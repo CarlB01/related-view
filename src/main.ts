@@ -1,12 +1,12 @@
-import { Plugin, Notice, WorkspaceLeaf, TFile, TAbstractFile, debounce, Debouncer, Platform } from 'obsidian';
+import { Plugin, Notice, WorkspaceLeaf, TFile, TAbstractFile, debounce, Debouncer, Platform, normalizePath } from 'obsidian';
 import { SettingTab } from "./SettingTab.js";
-import { MyBrainView } from './view/view.js';
+import { RelatedView } from './view/view.js';
 import { RV } from './utils/constants.js';
 import { SettingsManager } from './SettingsManager.js';
 import { NetworkGraph } from './data/NetworkGraph.js';
 import { SclBridge } from './scl-bridge.js';
 
-export default class MyBrainPlugin extends Plugin {
+export default class RelatedViewPlugin extends Plugin {
   declare settings: SettingsManager;
   public networkGraph!: NetworkGraph;
   public sclBridge!: SclBridge;
@@ -41,13 +41,13 @@ export default class MyBrainPlugin extends Plugin {
   
     this.registerView(
       RV.VIEW_TYPE,
-      (leaf: WorkspaceLeaf) => new MyBrainView(leaf, this)
+      (leaf: WorkspaceLeaf) => new RelatedView(leaf, this)
     );
 
     this.registerGlobalEvents();
     this.registerAppLifecycleEvents();
 
-    this.addRibbonIcon(RV.ICON, "Open myBrain", () => {
+    this.addRibbonIcon(RV.ICON, "Open Related View", () => {
       void this.activateGraphView();
     });
 
@@ -65,7 +65,7 @@ export default class MyBrainPlugin extends Plugin {
         if (this.appPaused || !file) return;
 
         this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-          if (leaf.view instanceof MyBrainView) {
+          if (leaf.view instanceof RelatedView) {
             leaf.view.onFileChange(file);
           }
         });
@@ -85,8 +85,8 @@ export default class MyBrainPlugin extends Plugin {
         this.networkGraph.handleFileRename(file, oldPath);
 
         this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-          if (leaf.view instanceof MyBrainView) {
-            const myView: MyBrainView = leaf.view;
+          if (leaf.view instanceof RelatedView) {
+            const myView: RelatedView = leaf.view;
             if (!myView.isFullyStarted) return;
 
             if (oldPath === myView.currentFilePath) {
@@ -114,7 +114,7 @@ export default class MyBrainPlugin extends Plugin {
           if (!påvirkerVisning) return; 
 
           this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-            if (leaf.view instanceof MyBrainView) {
+            if (leaf.view instanceof RelatedView) {
               if (!leaf.view.isFullyStarted) return;
               debouncedGraphUpdate();
             }
@@ -137,7 +137,7 @@ export default class MyBrainPlugin extends Plugin {
           // JIT SCL v1.0.0 Trigger: Hvis filen endres i bakgrunnen av SCL, ber vi bare AreaManager 
           // oppdatere eksisterende linjefarger umiddelbart i stedet for full render, for maksimal ytelse.
           this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-            if (leaf.view instanceof MyBrainView && leaf.view.areaManager) {
+            if (leaf.view instanceof RelatedView && leaf.view.areaManager) {
               leaf.view.areaManager.requestRedraw();
             }
           });
@@ -165,7 +165,7 @@ export default class MyBrainPlugin extends Plugin {
 
       this.appPaused = true;
       this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-        if (leaf.view instanceof MyBrainView) {
+        if (leaf.view instanceof RelatedView) {
           leaf.view.suspendForBackground();
         }
       });
@@ -179,7 +179,7 @@ export default class MyBrainPlugin extends Plugin {
       this.markResumedNow();
 
       this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-        if (leaf.view instanceof MyBrainView) {
+        if (leaf.view instanceof RelatedView) {
           if (wasPaused || leaf.view.isSuspended) {
             leaf.view.resumeFromBackground();
           } else {
@@ -219,7 +219,7 @@ export default class MyBrainPlugin extends Plugin {
       if (workspace.leftSplit) workspace.leftSplit.expand();
 
       const activeFile: TFile | null = this.app.workspace.getActiveFile();
-      if (activeFile && newLeaf.view instanceof MyBrainView) {
+      if (activeFile && newLeaf.view instanceof RelatedView) {
         newLeaf.view.onFileChange(activeFile);
       }
     } else {
@@ -230,7 +230,7 @@ export default class MyBrainPlugin extends Plugin {
   onunload(): void {
     this.appPaused = true;
     this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-      if (leaf.view instanceof MyBrainView) {
+      if (leaf.view instanceof RelatedView) {
         leaf.view.suspendForBackground();
       }
     });
@@ -242,13 +242,41 @@ export default class MyBrainPlugin extends Plugin {
     this.settings = new SettingsManager();
     const loadedData: unknown = await this.loadData();
     
+    // 1. Vanlig oppstart: related-view har allerede egne innstillinger
     if (loadedData && typeof loadedData === "object") {
       Object.assign(this.settings, loadedData);
+      this.settings.prepare();
+      return;
     }
-    
+
+    // 2. Ingen egen data.json funnet – sjekk om den gamle mappen 'myBrain' har en data.json
+    const oldDataPath: string = normalizePath(`${this.app.vault.configDir}/plugins/myBrain/data.json`);
+    const adapter = this.app.vault.adapter;
+
+    try {
+      if (await adapter.exists(oldDataPath)) {
+        const rawOldData: string = await adapter.read(oldDataPath);
+        const parsedOldData: unknown = JSON.parse(rawOldData);
+
+        if (parsedOldData && typeof parsedOldData === "object") {
+          Object.assign(this.settings, parsedOldData);
+          this.settings.prepare();
+          
+          // Lagre umiddelbart til related-view sin egen data.json
+          await this.saveSettings();
+          
+          new Notice("Related View: Settings were automatically migrated from myBrain.", 6000);
+          return;
+        }
+      }
+    } catch (error) {
+      console.error("Related View: Could not migrate settings from myBrain:", error);
+    }
+
+    // 3. Helt ny bruker (verken ny eller gammel data.json finnes)
     this.settings.prepare();
   }
-  
+
   async saveSettings(): Promise<void> {
     this.settings.prepareForSave();
     await this.saveData(this.settings);

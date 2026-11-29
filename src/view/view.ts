@@ -1,4 +1,4 @@
-import myBrainPlugin from '../main.js';
+import RelatedViewPlugin from '../main.js';
 import { HoverPopover, TFile, WorkspaceLeaf, HoverParent, MarkdownView, FileView, Platform, ItemView, App, EventRef } from 'obsidian';
 import { AreaManager } from './AreaManager.js';
 import { RV } from '../utils/constants.js';
@@ -9,8 +9,8 @@ import { ViewFileResolver } from './ViewFileResolver.js';
 import { ViewLifecycleManager } from './ViewLifecycleManager.js';
 import { ViewLinkHandler } from './ViewLinkHandler.js';
 
-export class MyBrainView extends ItemView implements HoverParent {
-  private plugin: myBrainPlugin;
+export class RelatedView extends ItemView implements HoverParent {
+  private plugin: RelatedViewPlugin;
   public app: App;
   public areaManager!: AreaManager;
   
@@ -33,7 +33,7 @@ export class MyBrainView extends ItemView implements HoverParent {
   public getViewType(): string { return RV.VIEW_TYPE; }
   override getIcon(): string { return RV.ICON; } 
   
-  constructor(leaf: WorkspaceLeaf, plugin: myBrainPlugin) {
+  constructor(leaf: WorkspaceLeaf, plugin: RelatedViewPlugin) {
     super(leaf);
     this.plugin = plugin;
     this.app = plugin.app;

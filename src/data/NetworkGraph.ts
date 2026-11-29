@@ -3,7 +3,7 @@ import { Node } from "./Node.js";
 import { createRelationFinder, Relation } from "./RelationClassifier.js";
 import { Anchor } from "./Anchor.js";
 import { SettingsManager } from "../SettingsManager.js";
-import MyBrainPlugin from "../main.js";
+import RelatedViewPlugin from "../main.js";
 import { SclBridge } from "../scl-bridge.js";
 import { Gate } from "./Gate.js";
 import { StringUtils } from "../utils/StringUtils.js";
@@ -51,7 +51,7 @@ export class NetworkGraph {
   public centerNote: Node | null = null;
 
   private app: App; 
-  private plugin: MyBrainPlugin;
+  private plugin: RelatedViewPlugin;
   private settings: SettingsManager;
 
   private debouncedUpdate: Debouncer<[TFile | null], Promise<void>>;
@@ -70,7 +70,7 @@ export class NetworkGraph {
 
   // #region LIFECYCLE METHODS
   constructor(
-    plugin: MyBrainPlugin,
+    plugin: RelatedViewPlugin,
     settingsManager: SettingsManager
   ) {
     this.plugin = plugin;

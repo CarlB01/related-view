@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * 🧠 MYBRAIN ARCHITECTURAL LIFECYCLE & THREAD COUPLING DATAFLOW
+ * RELATEDVIEW ARCHITECTURAL LIFECYCLE & THREAD COUPLING DATAFLOW
  * ============================================================================
  * This view drives a highly decoupled, reactive asynchronous state machine designed
  * to handle rapid navigation cascades, background cache lag, and high-frequency 

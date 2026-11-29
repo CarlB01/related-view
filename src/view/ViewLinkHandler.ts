@@ -1,13 +1,13 @@
-import { MyBrainView } from './view.js';
+import { RelatedView } from './view.js';
 import { Platform, HoverParent } from 'obsidian';
 import { RV } from '../utils/constants.js';
 
 export class ViewLinkHandler {
-  private view: MyBrainView;
+  private view: RelatedView;
   private lastMouseEvent: MouseEvent | null = null;
   private lastMouseTarget: HTMLElement | null = null;
 
-  constructor(view: MyBrainView) {
+  constructor(view: RelatedView) {
     this.view = view;
   }
 

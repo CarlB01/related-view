@@ -1,8 +1,8 @@
-import { MyBrainView } from './view.js';
+import { RelatedView } from './view.js';
 import { debounce, Debouncer } from 'obsidian';
 
 export class ViewLifecycleManager {
-  private view: MyBrainView;
+  private view: RelatedView;
   private visibilityObserver: IntersectionObserver | null = null;
 
   public debouncedLayout: Debouncer<[], void>;
@@ -11,7 +11,7 @@ export class ViewLifecycleManager {
   public debouncedVisibilityResume: Debouncer<[], void>;
   public debouncedResolve: Debouncer<[], void>;
 
-  constructor(view: MyBrainView) {
+  constructor(view: RelatedView) {
     this.view = view;
 
     this.debouncedLayout = debounce(this.view.executeLayoutRefresh.bind(this.view), 60, true);

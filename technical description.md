@@ -1,9 +1,9 @@
-# Mybrain Technical evaluation
+# Related View Technical evaluation
 (by copilot)
 
 ## Intro
 
-myBrain is a relationship graph engine for Obsidian that prioritizes **predictable, low-latency updates** and **clear data flow** over hype metrics.
+Related View is a relationship graph engine for Obsidian that prioritizes **predictable, low-latency updates** and **clear data flow** over hype metrics.
 
 The core is built around:
 - **Hash-based caches** (`Map`/`Set`) for fast lookup paths (typically O(1) average-case for cache access),
@@ -44,7 +44,7 @@ The engine is optimized to **reduce unnecessary allocations**, but does not clai
 Temporary allocations still occur (for example during array/set materialization and sorting), which is expected in JavaScript/TypeScript runtime behavior.
 
 ### Update model and responsiveness
-myBrain uses a cooperative update model:
+Related View uses a cooperative update model:
 - Debounced update trigger,
 - Async yielding during heavier passes,
 - Token-based invalidation to stop stale update runs.

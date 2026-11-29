@@ -1,7 +1,7 @@
 import { StringUtils } from "./utils/StringUtils";
 
 /**
- * Configuration and Settings State Manager for myBrain Graph Notes Network.
+ * Configuration and Settings State Manager for Related View Graph Notes Network.
  * Handles migration mapping, runtime parsing, and ultra-low-latency Set dehydration.
  */
 export class SettingsManager {

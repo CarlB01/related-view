@@ -3,7 +3,7 @@ import { Node } from "../data/Node.js";
 import { debounce, Debouncer } from "obsidian";
 import { DrawingUtils } from "../utils/DrawingUtils.js";
 import { RV } from "../utils/constants.js";
-import MyBrainPlugin from "../main.js";
+import RelatedViewPlugin from "../main.js";
 
 import { NodeRenderer } from "./NodeRenderer.js";
 import { GroupToggleManager } from "./GroupToggleManager.js";
@@ -25,7 +25,7 @@ export class AreaManager {
   lower!: HTMLElement;
 
   private graph: NetworkGraph;
-  private plugin: MyBrainPlugin;
+  private plugin: RelatedViewPlugin;
   
   public linkCache = new Map<string, { svgElement: SVGPathElement; used: boolean }>();
   private animationFrameId: number | null = null;
@@ -43,7 +43,7 @@ export class AreaManager {
   private readonly areaItemMaxBeforeCollapse = 20;
   private readonly groupItemMaxBeforeCollapse = 4;
 
-  constructor(graph: NetworkGraph, parentEl: HTMLElement, plugin: MyBrainPlugin) {
+  constructor(graph: NetworkGraph, parentEl: HTMLElement, plugin: RelatedViewPlugin) {
     this.graph = graph;
     this.containerEl = parentEl;
     this.plugin = plugin;
