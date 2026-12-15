@@ -91,12 +91,12 @@ export class PopupManager {
         const isCurrentlyClosed = !targetContainer.classList.contains("is-visible");
 
         if (isCurrentlyClosed) {
-          currentGroupDiv.classList.add("expanded");
-          targetContainer.classList.add("is-visible");
+          currentGroupDiv.addClass("expanded");
+          targetContainer.addClass("is-visible");
           clickedBtn.textContent = `${RV.MINUS}${reasonName}(${countStr})`;
         } else {
-          currentGroupDiv.classList.remove("expanded");
-          targetContainer.classList.remove("is-visible");
+          currentGroupDiv.removeClass("expanded");
+          targetContainer.removeClass("is-visible");
           clickedBtn.textContent = `${RV.PLUS}${reasonName}(${countStr})`;
         }
       });
@@ -109,7 +109,7 @@ export class PopupManager {
     window.setTimeout(() => {
       this.plugin.registerDomEvent(document, "click", (clickEvent: MouseEvent) => {
         if (!this.activeInfoPopup) return;
-        if (!(clickEvent.target as HTMLElement).closest(".rv-info-btn")) this.cleanupPopup();
+        if (!(clickEvent.target as HTMLElement).closest(`.${RV.INFO_BTN}`)) this.cleanupPopup();
       }, { once: true });
     }, 50);
   }
@@ -122,11 +122,11 @@ export class PopupManager {
     const anchorEl = centerDiv?.querySelector(".rv-linkdiv");
     if (!anchorEl) return;
 
-    anchorEl.querySelector(".rv-info-btn")?.remove();
+    anchorEl.querySelector(`.${RV.INFO_BTN}`)?.remove();
     const ignoredCount = graph.ignoredNotes?.size || 0;
     if (ignoredCount <= 0) return;
 
-    const infoBtn = createDiv({ cls: "rv-plusminus rv-info-btn", text: "i" });
+    const infoBtn = createDiv({ cls: RV.INFO_BTN, text: "i" });
     infoBtn.setAttribute("data-ignored-count", String(ignoredCount));
     anchorEl.appendChild(infoBtn);
 

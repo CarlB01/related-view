@@ -167,9 +167,14 @@ export class DrawerExpandManager {
     const savedScrollLeft = areaEl.scrollLeft;
     const firstCol = areaEl.querySelector<HTMLElement>(`.${RV.COLUMNS}`);
     const colWidth = firstCol?.getBoundingClientRect().width ?? 0;
+    const computedGap = getComputedStyle(areaEl).columnGap;
 
     if (colWidth > 0) {
       areaEl.style.setProperty("--rv-locked-col-width", `${colWidth}px`);
+    }
+
+    if (computedGap && computedGap !== "normal") {
+      areaEl.style.setProperty("--rv-col-gap", computedGap);
     }
 
     // 2. Plassholder i skuffen så gridet ikke hopper
@@ -198,7 +203,7 @@ export class DrawerExpandManager {
     this.portalBackdropEl = backdrop;
 
     // 4b. SVG-lerret i midten (z-index 99) -> foran bakgrunnen, men BAK nodene
-    const svgHost = document.body.createDiv({ cls: `view-content ${RV.CONTAINER} rv-portal-svg-host` });
+    const svgHost = document.body.createDiv({ cls: `${RV.CONTAINER} rv-portal-svg-host` });
     
     const portalSvg = svgHost.createSvg("svg", { cls: RV.SVG_LAYER });
     this.portalSvgHostEl = svgHost;

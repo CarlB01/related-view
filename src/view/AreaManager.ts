@@ -208,6 +208,11 @@ export class AreaManager {
     this.renderQuadrant(this.right, [siblings, looseSiblings].filter(c => c.length > 0), "right");
 
     this.containerEl.appendChild(fragment);
+
+    // Nå har center sin faktiske posisjon i DOM-en – oppdater kolonnepakkene en gang:
+    this.reflowArea(this.lower, "lower");
+    this.reflowArea(this.right, "right");
+    
     this.drawAllGraphLines(); 
   }
 
@@ -316,17 +321,23 @@ export class AreaManager {
   }
 
   private getAvailableAreaHeight(areaName: "lower" | "right"): number {
-    const totalH = this.containerEl.clientHeight;
-    const isNoUpper = this.containerEl.classList.contains("rv-no-upper");
+    const containerRect = this.containerEl.getBoundingClientRect();
+    const centerRect = this.center?.getBoundingClientRect();
 
-    if (areaName === "lower") {
-      // Når upper er tom får lower ~80 % av høyden, ellers ~44 %
-      const ratio = isNoUpper ? 0.78 : 0.44;
-      return Math.max(80, Math.floor(totalH * ratio) - 16);
+    // Fallback hvis center ikke er målt ennå
+    if (!centerRect || centerRect.height === 0) {
+      return Math.max(80, Math.floor(containerRect.height * 0.44) - 16);
     }
 
-    // Right deler øvre del sammen med upper (~44 % av totalhøyden)
-    return Math.max(80, Math.floor(totalH * 0.44) - 12);
+    if (areaName === "lower") {
+      // Faktisk ledig plass fra bunnen av center til bunnen av vinduet
+      const spaceBelow = containerRect.bottom - centerRect.bottom - 28;
+      return Math.max(80, Math.floor(spaceBelow));
+    }
+
+    // Right: faktisk ledig plass fra toppen av vinduet ned til bunnen av center
+    const spaceAboveAndBeside = centerRect.bottom - containerRect.top - 24;
+    return Math.max(80, Math.floor(spaceAboveAndBeside));
   }
 
   private packByHeight(

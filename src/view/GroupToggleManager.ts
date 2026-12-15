@@ -39,7 +39,7 @@ export class GroupToggleManager {
   public buildPlusMinusBtn(firstNoteDiv: HTMLElement, group: { tag: string; notes: Node[] }, startsClosed: boolean): HTMLElement {
     const count = group.notes.length.toString();
     const cleanTagName = group.tag.replace(/^#/, "");
-    const button = firstNoteDiv.createDiv(`${RV.PLUS_MINUS_BTN} ${RV.BORDERED} ${RV.ROUNDED}`);
+    const button = firstNoteDiv.createDiv(RV.PLUS_MINUS_BTN);
     
     button.textContent = startsClosed ? `${RV.PLUS}${cleanTagName}(${count})` : `${RV.MINUS}${cleanTagName}(${count})`; 
     button.setAttribute("data-count", count);

@@ -15,10 +15,8 @@ export const RV = {
   // High-Level DOM Containers
   // ==========================================================================
   CONTAINER: 'rv-container',
-  RELATED_VIEW_CONTAINER: 'rv-container',
   SVG_LAYER: 'rv-svg-layer',
   DRAWER_EXPANDED: 'is-drawer-expanded',
-  DRAWER_UNLOCK: 'rv-drawer-unlock',
   
   // ==========================================================================
   // Network Graph Area Quadrants
@@ -43,24 +41,15 @@ export const RV = {
   // ==========================================================================
   // Interactive Controls, Toggles & Badges
   // ==========================================================================
-  INFO_BTN: 'rv-info-button',
+  INFO_BTN: 'rv-info-btn',
   INFO_HOVER: 'rv-info-hover',
   PLUS_MINUS_BTN: 'rv-plusminus',
-  BORDERED: 'bordered-div',
-  ROUNDED: 'rounded-div',
   MINUS: '−',
   PLUS: '+',
 
   // Geometrical vector docking connectors
   GATE_SVG: 'rv-gate-svg',
   
-  // ==========================================================================
-  // Dataset Responsive Reflow Properties
-  // ==========================================================================
-  LEFT_TALL: 'data-left-tall',
-  RIGHT_TALL: 'data-right-tall',
-  FACTOR: 1,
-
   // Empty view state instructional text
   WELCOME: 'Please allow obsidian some time to prepare the files! \n'
       + 'To view graph, please open one of your notes.',
