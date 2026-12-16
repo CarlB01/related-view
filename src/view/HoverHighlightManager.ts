@@ -10,6 +10,7 @@ export class HoverHighlightManager {
 
   private hoverBound: boolean = false;
   private activeHoverPath: string | null = null;
+  private expandedLinkEl: HTMLElement | null = null;
   private hoverNeighborEls: Set<HTMLElement> = new Set();
 
   constructor(
@@ -42,9 +43,21 @@ export class HoverHighlightManager {
       }
     });
 
-    this.containerEl.on("mouseout", ".item", () => {
-      this.clearHoverHighlight();
+    this.containerEl.on("mouseout", ".item", (event: MouseEvent, target: HTMLElement | null) => {
+      if (!target) return;
+
+      const related: HTMLElement | null =
+        event.relatedTarget instanceof HTMLElement
+          ? event.relatedTarget.closest<HTMLElement>(".item")
+          : null;
+
+      if (related === target) return;
+
+      if (!related) {
+        this.clearHoverHighlight();
+      }
     });
+
   }
 
   /**
@@ -56,6 +69,19 @@ export class HoverHighlightManager {
   public applyHoverHighlight(notePath: string): void {
     this.clearHoverHighlight();
     this.activeHoverPath = notePath;
+
+    const hoveredItemEl = this.nodeElByPath.get(notePath) ?? null;
+    if (hoveredItemEl !== null) {
+      const linkEl = hoveredItemEl.querySelector<HTMLElement>(".rv-node-link[data-full-text]");
+      if (linkEl !== null) {
+        const fullText = linkEl.getAttribute("data-full-text");
+        if (fullText !== null) {
+          linkEl.textContent = fullText;
+          hoveredItemEl.classList.add("is-label-expanded");
+          this.expandedLinkEl = linkEl;
+        }
+      }
+    }
 
     for (const [lineId, cacheItem] of this.linkCache.entries()) {
       const parsed: [string, string] | null = this.parseLineId(lineId);
@@ -86,6 +112,16 @@ export class HoverHighlightManager {
    */
   public clearHoverHighlight(): void {
     this.activeHoverPath = null;
+
+    if (this.expandedLinkEl !== null) {
+      const truncatedText = this.expandedLinkEl.getAttribute("data-truncated-text");
+      if (truncatedText !== null) {
+        this.expandedLinkEl.textContent = truncatedText;
+      }
+      this.expandedLinkEl.closest<HTMLElement>(".item")?.classList.remove("is-label-expanded");
+      this.expandedLinkEl = null;
+    }
+
 
     // Zero-allocation loop: iterates directly on the MapIterator without cloning arrays onto the heap
     for (const item of this.linkCache.values()) {

@@ -3,21 +3,29 @@ import { SclBridge } from "../scl-bridge.js";
 import { RV } from "../utils/constants.js";
 
 export class NodeRenderer {
+  private static truncateLabel(text: string, maxLength: number): string {
+    if (maxLength <= 0) return text;
+    const chars = Array.from(text);
+    if (chars.length <= maxLength) return text;
+    return `${chars.slice(0, maxLength).join("").trimEnd()}…`;
+  }
+
   public static renderNodeElement(
-    node: Node, 
-    areaContainer: HTMLElement, 
+    node: Node,
+    areaContainer: HTMLElement,
     isCenter: boolean,
-    sclBridge: SclBridge
+    sclBridge: SclBridge,
+    maxLabelLength = 0
   ): HTMLElement {
     node.assignedArea = isCenter ? "center" : node.assignedArea;
-    
+
     let itemDiv: HTMLElement | null = node.div;
-      
+
     if (itemDiv) {
       itemDiv.innerHTML = "";
-      itemDiv.className = "item"; 
+      itemDiv.className = "item";
     } else {
-      itemDiv = createDiv({ cls: "item" }); 
+      itemDiv = createDiv({ cls: "item" });
       node.div = itemDiv;
     }
 
@@ -32,19 +40,27 @@ export class NodeRenderer {
 
     const routingPath: string = node.path.endsWith(".md") ? node.path.slice(0, -3) : node.path;
 
-    const linkEl: HTMLAnchorElement = createEl("a", { 
+    const linkEl: HTMLAnchorElement = createEl("a", {
       cls: `internal-link ${RV.A}`,
       attr: {
         "data-href": node.path,
-        "href": routingPath
-      }
+        "href": routingPath,
+      },
     });
 
-    linkEl.textContent = node.displayText;
-    sclBridge.styleLinkElement(linkEl, node.file, node.displayText);
+    const fullText = node.displayText;
+    const displayText = this.truncateLabel(fullText, maxLabelLength);
+
+    if (displayText !== fullText) {
+      linkEl.setAttribute("data-full-text", fullText);
+      linkEl.setAttribute("data-truncated-text", displayText);
+    }
+
+    linkEl.textContent = displayText;
+    sclBridge.styleLinkElement(linkEl, node.file, displayText);
 
     node.friendGate.direction = node.assignedArea === "left" ? "right" : "left";
-    
+
     node.upperGate.areaElement = areaContainer;
     node.lowerGate.areaElement = areaContainer;
     node.friendGate.areaElement = areaContainer;
@@ -52,20 +68,20 @@ export class NodeRenderer {
     const topSVG: SVGSVGElement = node.upperGate.render();
     const bottomSVG: SVGSVGElement = node.lowerGate.render();
     const friendSVG: SVGSVGElement = node.friendGate.render();
-    
-    node.upperGate.svg  = topSVG;
-    node.lowerGate.svg  = bottomSVG;
+
+    node.upperGate.svg = topSVG;
+    node.lowerGate.svg = bottomSVG;
     node.friendGate.svg = friendSVG;
-    
+
     linkWrapper.appendChild(topSVG);
     linkWrapper.appendChild(bottomSVG);
-    
+
     if (node.friendGate.direction === "left") {
-      linkWrapper.appendChild(friendSVG); 
-      linkWrapper.appendChild(linkEl);  
+      linkWrapper.appendChild(friendSVG);
+      linkWrapper.appendChild(linkEl);
     } else {
-      linkWrapper.appendChild(linkEl);  
-      linkWrapper.appendChild(friendSVG); 
+      linkWrapper.appendChild(linkEl);
+      linkWrapper.appendChild(friendSVG);
     }
 
     return itemDiv;

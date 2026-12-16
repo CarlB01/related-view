@@ -152,6 +152,15 @@ export class SettingTab extends PluginSettingTab {
             },
           },
           {
+            name: "Max node label length",
+            desc: "Truncate node names longer than this number of characters (0 = no limit). Hovering reveals the full name.",
+            control: {
+              type: "number",
+              key: "maxLabelLength",
+              placeholder: "0",
+            },
+          },
+          {
             name: "Collapse large node groups as default",
             desc: "Automatically toggle larger grouped clusters into compact expanded button layers.",
             control: {
@@ -193,11 +202,18 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "colorful",
     ]);
 
+    const numberKeys = new Set([
+      "maxLabelLength",
+    ]);
+
     if (textKeys.has(key)) {
       const str = typeof value === "string" ? value : "";
       (settings as Record<string, unknown>)[key] = StringUtils.sortItems(str);
     } else if (toggleKeys.has(key)) {
       (settings as Record<string, unknown>)[key] = Boolean(value);
+    } else if (numberKeys.has(key)) {
+      const parsed = typeof value === "number" ? value : Number.parseInt(String(value ?? "0"), 10);
+      (settings as Record<string, unknown>)[key] = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
     } else {
       (settings as Record<string, unknown>)[key] = value;
     }

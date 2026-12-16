@@ -21,6 +21,7 @@ export class SettingsManager {
   public displayAliases: boolean = false;
   public groupsCollapsed: boolean = false;
   public colorful: boolean = true; 
+  public maxLabelLength: number = 0; // 0 = disabled (no truncation)
 
   // ==========================================================================
   // Pre-Compiled Hydrated Sets (O(1) lookups target for high-velocity graph loops)

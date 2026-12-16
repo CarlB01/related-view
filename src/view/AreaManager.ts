@@ -11,7 +11,8 @@ import { PopupManager } from "./PopupManager.js";
 import { HoverHighlightManager } from "./HoverHighlightManager.js";
 import { NetworkGraph } from "../data/NetworkGraph.js";
 import { Gate } from "../data/Gate.js";
-import { DrawerExpandManager } from "./DrawerExpandManager.js"
+import { DrawerExpandManager, ExpandableAreaName } from "./DrawerExpandManager.js";
+import { ContextMenuManager } from "./ContextMenuManager.js";
 
 type QuadrantName = "center" | "upper" | "left" | "lower" | "right";
 
@@ -37,6 +38,8 @@ export class AreaManager {
   private popupManager: PopupManager;
   private hoverManager: HoverHighlightManager;
   private drawerExpandManager: DrawerExpandManager;
+  private contextMenuManager: ContextMenuManager;
+
 
   private nodeElByPath = new Map<string, HTMLElement>();
   private readonly cornerEpsilon = 6;
@@ -77,6 +80,25 @@ export class AreaManager {
         }
       }
     );
+
+    // contextMenuManager
+    this.contextMenuManager = new ContextMenuManager(
+      this.containerEl,
+      this.plugin,
+      () => {
+        this.graph.noteCache.clear();
+        const activeFile = this.plugin.app.workspace.getActiveFile();
+        if (activeFile) {
+          // Samme fulle oppdatering som i SettingTab når displayAliases / groupsCollapsed endres
+          const leafView = this.plugin.app.workspace.getLeavesOfType(RV.VIEW_TYPE)[0]?.view;
+          if (leafView && "onFileChange" in leafView && typeof leafView.onFileChange === "function") {
+            (leafView as { onFileChange(file: typeof activeFile): void }).onFileChange(activeFile);
+          }
+        }
+        this.renderGraph();
+      }
+    );
+
     this.debouncedRender = debounce(this.executeRenderGraph.bind(this), 40, true);
   }
 
@@ -87,7 +109,9 @@ export class AreaManager {
     this.toggleManager.setup();
     this.hoverManager.setup();
     this.drawerExpandManager.setup();
+    this.contextMenuManager.setup();
 
+    // resizeObserver
     this.resizeObserver?.disconnect();
     this.resizeObserver = new ResizeObserver(([entry]) => {
       if (!entry || entry.contentRect.width === 0 || entry.contentRect.height === 0) return;
@@ -99,7 +123,6 @@ export class AreaManager {
         this.requestRedraw();
       }
     });
-
     this.resizeObserver.observe(this.containerEl);
 
     this.plugin.registerDomEvent(
@@ -119,6 +142,7 @@ export class AreaManager {
     this.popupManager.cleanupPopup(); 
     this.toggleManager.teardown();
     this.drawerExpandManager.teardown();
+    this.contextMenuManager.teardown();
   }
 
   public requestRedraw() {
@@ -231,6 +255,7 @@ export class AreaManager {
   private buildAreaItems(area: HTMLElement, collections: Node[][], totalNoteCount: number): HTMLElement[] {
     const items: HTMLElement[] = [];
     const isCenter = area === this.center;
+    const maxLabelLength = this.plugin.settings.maxLabelLength;
 
     collections.forEach((collection, collectionIdx) => {
       if (collection.length === 0) return;
@@ -242,7 +267,7 @@ export class AreaManager {
         const isCollapsible = group.notes.length > this.groupItemMaxBeforeCollapse && totalNoteCount > this.areaItemMaxBeforeCollapse;
 
         group.notes.forEach((node, index) => {
-          const noteEl = NodeRenderer.renderNodeElement(node, area, isCenter, this.plugin.sclBridge);
+          const noteEl = NodeRenderer.renderNodeElement(node, area, isCenter, this.plugin.sclBridge, maxLabelLength);
 
           if (collectionIdx > 0 && isFirstInCollection) {
             noteEl.addClass(RV.COLLECTION_START);
@@ -441,18 +466,37 @@ export class AreaManager {
   // #endregion
 
   // #region GRAPH LINES
-  private drawAllGraphLines() {
+  private drawAllGraphLines(): void {
     const centerNote = this.graph.centerNote;
     if (!centerNote) return;
 
     this.nodeElByPath.clear();
 
-    const portalSvg = this.drawerExpandManager.getPortalSvg();
-    const offBy = portalSvg ? { x: 0, y: 0 } : DrawingUtils.getContainerOffset(this.containerEl);
-    if (!offBy) return;
+    const containerOffset = DrawingUtils.getContainerOffset(this.containerEl);
+    if (!containerOffset) return;
 
-    const links = this.linkCache; 
-    const canvas = portalSvg ?? this.backContainerSVG;
+    const portalSvg = this.drawerExpandManager.getPortalSvg();
+    const expandedAreas = this.drawerExpandManager.getExpandedAreas();
+    const portalOffset: { x: number; y: number } = { x: 0, y: 0 };
+
+    const isAreaExpanded = (area: Node["assignedArea"]): boolean => {
+      return (area === "lower" || area === "right") && expandedAreas.has(area as ExpandableAreaName);
+    };
+
+    const resolveRenderTarget = (
+      nodeA: Node,
+      nodeB: Node
+    ): { canvas: SVGSVGElement; offset: { x: number; y: number } } => {
+      const usesPortal =
+        portalSvg !== null &&
+        (isAreaExpanded(nodeA.assignedArea) || isAreaExpanded(nodeB.assignedArea));
+
+      return usesPortal
+        ? { canvas: portalSvg, offset: portalOffset }
+        : { canvas: this.backContainerSVG, offset: containerOffset };
+    };
+
+    const links = this.linkCache;
     const colorful = this.plugin.settings.colorful === true;
     const colorCache = new Map<Node, string | null>();
 
@@ -464,7 +508,9 @@ export class AreaManager {
       return c;
     };
 
-    const visibleNotes = Array.from(this.graph.noteCache.values()).filter(n => n.isUsed && n.assignedArea !== "ignored");
+    const visibleNotes = Array.from(this.graph.noteCache.values()).filter(
+      (n) => n.isUsed && n.assignedArea !== "ignored"
+    );
     for (const n of visibleNotes) {
       if (n.div) this.nodeElByPath.set(n.path, n.div);
     }
@@ -474,44 +520,53 @@ export class AreaManager {
     }
 
     for (const note of visibleNotes) {
-      note.upperGate.svg?.removeClass('is-connected');
-      note.lowerGate.svg?.removeClass('is-connected');
-      note.friendGate.svg?.removeClass('is-connected');
-      this.applyGateColor(note.upperGate, null); 
-      this.applyGateColor(note.lowerGate, null); 
+      note.upperGate.svg?.removeClass("is-connected");
+      note.lowerGate.svg?.removeClass("is-connected");
+      note.friendGate.svg?.removeClass("is-connected");
+      this.applyGateColor(note.upperGate, null);
+      this.applyGateColor(note.lowerGate, null);
       this.applyGateColor(note.friendGate, null);
     }
 
     const viewports = {
-      center: this.center?.getBoundingClientRect() ?? null, 
+      center: this.center?.getBoundingClientRect() ?? null,
       upper: this.upper?.getBoundingClientRect() ?? null,
-      lower: this.lower?.getBoundingClientRect() ?? null, 
-      left: this.left?.getBoundingClientRect() ?? null, 
-      right: this.right?.getBoundingClientRect() ?? null, 
-      ignored: null
+      lower: this.lower?.getBoundingClientRect() ?? null,
+      left: this.left?.getBoundingClientRect() ?? null,
+      right: this.right?.getBoundingClientRect() ?? null,
+      ignored: null,
     };
 
     const canDraw = (from: Gate, to: Gate): boolean => {
-      if (!from?.svg || !to?.svg || !from.parentNote.div || !to.parentNote.div) return false;
+      if (!from.svg || !to.svg || !from.parentNote.div || !to.parentNote.div) return false;
       const rA = from.svg.getBoundingClientRect();
       const rB = to.svg.getBoundingClientRect();
-      if (DrawingUtils.isBadGateRect(rA, this.cornerEpsilon) || DrawingUtils.isBadGateRect(rB, this.cornerEpsilon)) return false;
+      if (
+        DrawingUtils.isBadGateRect(rA, this.cornerEpsilon) ||
+        DrawingUtils.isBadGateRect(rB, this.cornerEpsilon)
+      ) {
+        return false;
+      }
 
       const vA = viewports[from.parentNote.assignedArea];
-      if (vA && (rA.bottom < vA.top || rA.top > vA.bottom || rA.right < vA.left || rA.left > vA.right)) return false;
-      
+      if (vA && (rA.bottom < vA.top || rA.top > vA.bottom || rA.right < vA.left || rA.left > vA.right)) {
+        return false;
+      }
+
       const vB = viewports[to.parentNote.assignedArea];
-      if (vB && (rB.bottom < vB.top || rB.top > vB.bottom || rB.right < vB.left || rB.left > vB.right)) return false;
+      if (vB && (rB.bottom < vB.top || rB.top > vB.bottom || rB.right < vB.left || rB.left > vB.right)) {
+        return false;
+      }
 
       return true;
     };
 
     for (let i = 0; i < visibleNotes.length; i++) {
-      const nodeA = visibleNotes[i]; 
+      const nodeA = visibleNotes[i];
       if (!nodeA) continue;
-      
+
       for (let j = i + 1; j < visibleNotes.length; j++) {
-        const nodeB = visibleNotes[j]; 
+        const nodeB = visibleNotes[j];
         if (!nodeB) continue;
 
         const isLoose = nodeA.isLooseRelation || nodeB.isLooseRelation;
@@ -519,30 +574,57 @@ export class AreaManager {
         // RULE 1: A -> B (child)
         if (nodeA.relations.children.has(nodeB) || nodeB.relations.parents.has(nodeA)) {
           if (canDraw(nodeA.lowerGate, nodeB.upperGate)) {
-            const sc = getColor(nodeB); 
-            DrawingUtils.drawLink(nodeA.lowerGate, nodeB.upperGate, links, offBy, canvas, sc, isLoose);
-            nodeA.lowerGate.svg!.addClass('is-connected'); 
-            nodeB.upperGate.svg!.addClass('is-connected');
+            const sc = getColor(nodeB);
+            const target = resolveRenderTarget(nodeA, nodeB);
+            DrawingUtils.drawLink(
+              nodeA.lowerGate,
+              nodeB.upperGate,
+              links,
+              target.offset,
+              target.canvas,
+              sc,
+              isLoose
+            );
+            nodeA.lowerGate.svg?.addClass("is-connected");
+            nodeB.upperGate.svg?.addClass("is-connected");
             this.applyGateColor(nodeB.upperGate, colorful ? sc : null);
           }
         }
         // RULE 2: B -> A (child)
         else if (nodeB.relations.children.has(nodeA) || nodeA.relations.parents.has(nodeB)) {
           if (canDraw(nodeB.lowerGate, nodeA.upperGate)) {
-            const sc = getColor(nodeA); 
-            DrawingUtils.drawLink(nodeB.lowerGate, nodeA.upperGate, links, offBy, canvas, sc, isLoose);
-            nodeB.lowerGate.svg!.addClass('is-connected'); 
-            nodeA.upperGate.svg!.addClass('is-connected');
+            const sc = getColor(nodeA);
+            const target = resolveRenderTarget(nodeB, nodeA);
+            DrawingUtils.drawLink(
+              nodeB.lowerGate,
+              nodeA.upperGate,
+              links,
+              target.offset,
+              target.canvas,
+              sc,
+              isLoose
+            );
+            nodeB.lowerGate.svg?.addClass("is-connected");
+            nodeA.upperGate.svg?.addClass("is-connected");
             this.applyGateColor(nodeA.upperGate, colorful ? sc : null);
           }
         }
         // RULE 3: friend
         else if (nodeA.relations.friends.has(nodeB) || nodeB.relations.friends.has(nodeA)) {
           if (canDraw(nodeA.friendGate, nodeB.friendGate)) {
-            const sc = getColor(nodeB); 
-            DrawingUtils.drawLink(nodeA.friendGate, nodeB.friendGate, links, offBy, canvas, sc, isLoose);
-            nodeA.friendGate.svg!.addClass('is-connected'); 
-            nodeB.friendGate.svg!.addClass('is-connected');
+            const sc = getColor(nodeB);
+            const target = resolveRenderTarget(nodeA, nodeB);
+            DrawingUtils.drawLink(
+              nodeA.friendGate,
+              nodeB.friendGate,
+              links,
+              target.offset,
+              target.canvas,
+              sc,
+              isLoose
+            );
+            nodeA.friendGate.svg?.addClass("is-connected");
+            nodeB.friendGate.svg?.addClass("is-connected");
             this.applyGateColor(nodeB.friendGate, colorful ? sc : null);
           }
         }
@@ -550,9 +632,9 @@ export class AreaManager {
     }
 
     for (const [key, link] of this.linkCache.entries()) {
-      if (!link.used) { 
-        link.svgElement.remove(); 
-        this.linkCache.delete(key); 
+      if (!link.used) {
+        link.svgElement.remove();
+        this.linkCache.delete(key);
       }
     }
   }

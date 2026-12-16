@@ -844,3 +844,27 @@
     overflow-x: auto;
   }
 }
+
+/* =================================================================== */
+/* 15. HAS LABEL LENGTH LIMIT                                          */
+/* =================================================================== */
+
+.rv-container {
+  .item.is-label-expanded {
+    z-index: 30;
+  }
+
+  .item.is-label-expanded .rv-linkdiv {
+    z-index: 30;
+  }
+}
+
+/* =================================================================== */
+/* 16. CONTEXT MENU                                       */
+/* =================================================================== */
+
+.workspace-leaf .workspace-leaf-content .view-content.rv-container {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}

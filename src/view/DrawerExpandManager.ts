@@ -1,7 +1,9 @@
+// src/view/ContextMenuManager.ts
+
 import { Platform } from "obsidian";
 import { RV } from "../utils/constants.js";
 
-type ExpandableAreaName = "lower" | "right";
+export type ExpandableAreaName = "lower" | "right";
 
 export class DrawerExpandManager {
   private containerEl: HTMLElement;
@@ -12,6 +14,7 @@ export class DrawerExpandManager {
   private isExpanded = false;
 
   private activeAreaEl: HTMLElement | null = null;
+  private activeAreaName: ExpandableAreaName | null = null;
   private pendingTargetEl: HTMLElement | null = null;
 
   private placeholderEl: HTMLElement | null = null;
@@ -36,6 +39,14 @@ export class DrawerExpandManager {
 
   public getPortalSvg(): SVGSVGElement | null {
     return this.portalSvgEl;
+  }
+
+  public getExpandedAreas(): ReadonlySet<ExpandableAreaName> {
+    const areas = new Set<ExpandableAreaName>();
+    if (this.isExpanded && this.activeAreaName !== null) {
+      areas.add(this.activeAreaName);
+    }
+    return areas;
   }
 
   constructor(
@@ -186,6 +197,7 @@ export class DrawerExpandManager {
     this.originalNextSibling = areaEl.nextSibling;
     this.placeholderEl = placeholder;
     this.activeAreaEl = areaEl;
+    this.activeAreaName = areaName;
 
     parent.insertBefore(placeholder, areaEl);
 
@@ -221,12 +233,28 @@ export class DrawerExpandManager {
       this.onItemHover(notePath);
     }, true);
 
-    portal.addEventListener("mouseout", (event: MouseEvent) => {
-      const related = event.relatedTarget instanceof HTMLElement ? event.relatedTarget.closest<HTMLElement>(`.${RV.ITEM}`) : null;
-      if (!related) {
-        this.onItemHover(null);
-      }
-    }, true);
+    portal.addEventListener(
+      "mouseout",
+      (event: MouseEvent) => {
+        const target =
+          event.target instanceof HTMLElement
+            ? event.target.closest<HTMLElement>(`.${RV.ITEM}`)
+            : null;
+        if (!target) return;
+
+        const related =
+          event.relatedTarget instanceof HTMLElement
+            ? event.relatedTarget.closest<HTMLElement>(`.${RV.ITEM}`)
+            : null;
+
+        if (related === target) return;
+
+        if (!related) {
+          this.onItemHover(null);
+        }
+      },
+      true
+    );
 
     portal.addEventListener("click", (event: MouseEvent) => {
       const target = event.target instanceof HTMLElement ? event.target : null;
@@ -314,6 +342,7 @@ export class DrawerExpandManager {
     this.placeholderEl?.remove();
     this.placeholderEl = null;
     this.activeAreaEl = null;
+    this.activeAreaName = null;
     this.originalParent = null;
     this.originalNextSibling = null;
     this.isExpanded = false;
