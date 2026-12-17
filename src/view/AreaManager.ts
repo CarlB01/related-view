@@ -13,6 +13,7 @@ import { NetworkGraph } from "../data/NetworkGraph.js";
 import { Gate } from "../data/Gate.js";
 import { DrawerExpandManager, ExpandableAreaName } from "./DrawerExpandManager.js";
 import { ContextMenuManager } from "./ContextMenuManager.js";
+import { ParentToggleManager } from "./ParentToggleManager.js";
 
 type QuadrantName = "center" | "upper" | "left" | "lower" | "right";
 
@@ -39,6 +40,7 @@ export class AreaManager {
   private hoverManager: HoverHighlightManager;
   private drawerExpandManager: DrawerExpandManager;
   private contextMenuManager: ContextMenuManager;
+  private parentToggleManager: ParentToggleManager;
 
 
   private nodeElByPath = new Map<string, HTMLElement>();
@@ -46,6 +48,10 @@ export class AreaManager {
   private readonly areaItemMaxBeforeCollapse = 20;
   private readonly groupItemMaxBeforeCollapse = 4;
 
+  private isItemHidden(el: HTMLElement): boolean {
+    return el.classList.contains("hidden") || el.classList.contains(RV.PARENT_COLLAPSED);
+  }
+  
   constructor(graph: NetworkGraph, parentEl: HTMLElement, plugin: RelatedViewPlugin) {
     this.graph = graph;
     this.containerEl = parentEl;
@@ -60,8 +66,15 @@ export class AreaManager {
       this.requestRedraw();
     });
 
+    this.parentToggleManager = new ParentToggleManager(this.containerEl, () => {
+      this.rebuildRightQuadrant(); 
+      this.drawerExpandManager.syncAfterReflow();
+      this.requestRedraw();
+    });
+
     this.popupManager = new PopupManager(this.containerEl, this.plugin);
     this.hoverManager = new HoverHighlightManager(this.containerEl, this.linkCache, this.nodeElByPath);
+
     this.drawerExpandManager = new DrawerExpandManager(
       this.containerEl,
       () => this.requestRedraw(),
@@ -107,6 +120,7 @@ export class AreaManager {
     this.containerEl.addClass(RV.CONTAINER);
     
     this.toggleManager.setup();
+    this.parentToggleManager.setup();
     this.hoverManager.setup();
     this.drawerExpandManager.setup();
     this.contextMenuManager.setup();
@@ -141,6 +155,7 @@ export class AreaManager {
     this.linkCache.clear();
     this.popupManager.cleanupPopup(); 
     this.toggleManager.teardown();
+    this.parentToggleManager.teardown();
     this.drawerExpandManager.teardown();
     this.contextMenuManager.teardown();
   }
@@ -192,7 +207,7 @@ export class AreaManager {
 
     if (this.containerEl.clientWidth === 0 || this.containerEl.clientHeight === 0) return;
 
-    this.drawerExpandManager.collapse()
+    this.drawerExpandManager.collapse();
     this.containerEl.empty();
     this.containerEl.className = `view-content ${RV.CONTAINER}`;
 
@@ -211,33 +226,42 @@ export class AreaManager {
     if (centerNote.div) this.nodeElByPath.set(centerNote.path, centerNote.div);
 
     // 1. Upper (Parents)
-    const cleanParents = Array.from(centerNote.relations.parents).filter(n => n.relation === "parent");
+    const cleanParents = Array.from(centerNote.relations.parents).filter((n) => n.relation === "parent");
     this.containerEl.toggleClass("rv-no-upper", cleanParents.length === 0);
     this.renderQuadrant(this.upper, [this.graph.getSortedNotesForQuadrant(cleanParents, false)], "upper");
 
     // 2. Left (Friends)
-    const cleanFriends = Array.from(centerNote.relations.friends).filter(n => n.relation === "friend");
+    const cleanFriends = Array.from(centerNote.relations.friends).filter((n) => n.relation === "friend");
     this.containerEl.toggleClass("rv-no-left", cleanFriends.length === 0);
     this.renderQuadrant(this.left, [this.graph.getSortedNotesForQuadrant(cleanFriends, false)], "left");
 
     // 3. Lower (Children + Loose children)
-    const allUsedNotes = Array.from(this.graph.noteCache.values()).filter(n => n.isUsed);
-    const children = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter(n => n.relation === "child"), false);
-    const looseChildren = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter(n => n.relation === "undefined"), false);
-    this.renderQuadrant(this.lower, [children, looseChildren].filter(c => c.length > 0), "lower");
+    const allUsedNotes = Array.from(this.graph.noteCache.values()).filter((n) => n.isUsed);
+    const children = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter((n) => n.relation === "child"), false);
+    const looseChildren = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter((n) => n.relation === "undefined"), false);
+    this.renderQuadrant(this.lower, [children, looseChildren].filter((c) => c.length > 0), "lower");
 
-    // 4. Right (Siblings + Loose siblings)
-    const siblings = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter(n => n.relation === "sibling"), true);
-    const looseSiblings = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter(n => n.relation === "undefined-sibling"), true);
-    this.renderQuadrant(this.right, [siblings, looseSiblings].filter(c => c.length > 0), "right");
+    // 4. Right (Foreldre -> Filtrer harde/løse søsken -> Grupper)
+    const rawSiblings = allUsedNotes.filter((n) => n.relation === "sibling");
+    const rawLooseSiblings = allUsedNotes.filter((n) => n.relation === "undefined-sibling");
 
+    this.parentToggleManager.syncParentButtons(
+      cleanParents,
+      [...rawSiblings, ...rawLooseSiblings],
+      this.plugin.settings.siblingsCollapsed,
+      true
+    );
+
+    this.rebuildRightQuadrant();
+
+    // Monter hele grafen i DOM før høydebasert kolonnepakking og linjetegning
     this.containerEl.appendChild(fragment);
 
-    // Nå har center sin faktiske posisjon i DOM-en – oppdater kolonnepakkene en gang:
+    // Nå har center sin faktiske posisjon i DOM-en – oppdater kolonnepakkene:
     this.reflowArea(this.lower, "lower");
     this.reflowArea(this.right, "right");
-    
-    this.drawAllGraphLines(); 
+
+    this.drawAllGraphLines();
   }
 
   private renderQuadrant(area: HTMLElement, collections: Node[][], areaName: QuadrantName) {
@@ -250,6 +274,33 @@ export class AreaManager {
     this.distributeItemsIntoColumns(areaFragment, area, items, areaName);
 
     area.appendChild(areaFragment);
+  }
+
+    private rebuildRightQuadrant(): void {
+    if (!this.right) return;
+
+    const allUsedNotes = Array.from(this.graph.noteCache.values()).filter((n) => n.isUsed);
+    const rawSiblings = allUsedNotes.filter((n) => n.relation === "sibling");
+    const rawLooseSiblings = allUsedNotes.filter((n) => n.relation === "undefined-sibling");
+
+    for (const n of [...rawSiblings, ...rawLooseSiblings]) {
+      this.nodeElByPath.delete(n.path);
+    }
+
+    const visibleSiblings = this.parentToggleManager.filterVisibleSiblings(
+      this.graph.getSortedNotesForQuadrant(rawSiblings, true)
+    );
+    const visibleLooseSiblings = this.parentToggleManager.filterVisibleSiblings(
+      this.graph.getSortedNotesForQuadrant(rawLooseSiblings, true)
+    );
+
+    const collections = [visibleSiblings, visibleLooseSiblings].filter((c) => c.length > 0);
+    this.renderQuadrant(this.right, collections, "right");
+
+    // Pakk kolonnene umiddelbart dersom right allerede er montert i DOM (ved +/- klikk)
+    if (this.right.isConnected) {
+      this.reflowArea(this.right, "right");
+    }
   }
 
   private buildAreaItems(area: HTMLElement, collections: Node[][], totalNoteCount: number): HTMLElement[] {
@@ -274,8 +325,12 @@ export class AreaManager {
             isFirstInCollection = false;
           }
 
-          if (isCollapsible && index > 0 && this.plugin.settings.groupsCollapsed) {
-            noteEl.addClass("hidden");
+          if (isCollapsible) {
+            if (this.plugin.settings.groupsCollapsed) {
+              if (index > 0) noteEl.addClass("hidden");
+            } else {
+              noteEl.addClass("is-group-expanded");
+            }
           }
 
           if (node.div) {
@@ -289,7 +344,13 @@ export class AreaManager {
           const firstDiv = group.notes[0]?.div;
           if (firstDiv) {
             firstDiv.addClass(RV.FIRST_IN_GROUP);
-            firstDiv.prepend(this.toggleManager.buildPlusMinusBtn(firstDiv, group, true));
+            firstDiv.prepend(
+              this.toggleManager.buildPlusMinusBtn(
+                firstDiv,
+                group,
+                this.plugin.settings.groupsCollapsed
+              )
+            );
           }
         }
       }
@@ -308,14 +369,21 @@ export class AreaManager {
     areaEl.appendChild(fragment);
   }
 
-    private distributeItemsIntoColumns(
+  private distributeItemsIntoColumns(
     targetHost: HTMLElement | DocumentFragment,
     areaEl: HTMLElement,
     items: HTMLElement[],
     areaName: QuadrantName
   ): void {
-    const visibleCount = items.reduce((count, el) => count + (el.classList.contains("hidden") ? 0 : 1), 0);
-    if (visibleCount === 0) return;
+    const visibleCount = items.reduce((count, el) => count + (this.isItemHidden(el) ? 0 : 1), 0);
+    if (visibleCount === 0) {
+      const hiddenCol = createDiv({ cls: RV.COLUMNS });
+      for (const item of items) {
+        hiddenCol.appendChild(item);
+      }
+      targetHost.appendChild(hiddenCol);
+      return;
+    }
 
     // 1. Center, upper og left har enkle, faste regler
     if (areaName === "center" || areaName === "upper" || areaName === "left") {
@@ -371,7 +439,7 @@ export class AreaManager {
     areaName: "lower" | "right"
   ): HTMLElement[] {
     // Mål faktiske høyder raskt i én samlet operasjon (ingen layout thrashing)
-    const visibleItems = items.filter(el => !el.classList.contains("hidden"));
+    const visibleItems = items.filter(el => !this.isItemHidden(el));
     const heights = new Map<HTMLElement, number>();
 
     // Midlertidig måle-container hvis nodene ikke er i DOM ennå
@@ -509,8 +577,9 @@ export class AreaManager {
     };
 
     const visibleNotes = Array.from(this.graph.noteCache.values()).filter(
-      (n) => n.isUsed && n.assignedArea !== "ignored"
+      (n) => n.isUsed && n.assignedArea !== "ignored" && n.div?.isConnected === true
     );
+
     for (const n of visibleNotes) {
       if (n.div) this.nodeElByPath.set(n.path, n.div);
     }

@@ -122,6 +122,17 @@ export class ContextMenuManager {
           await this.applyAndSave();
         })
     );
+    // Toggle: Collapse parent siblings
+    menu.addItem((item) =>
+      item
+        .setTitle("Collapse parent siblings as default")
+        .setIcon("git-fork")
+        .setChecked(settings.siblingsCollapsed)
+        .onClick(async () => {
+          settings.siblingsCollapsed = !settings.siblingsCollapsed;
+          await this.applyAndSave();
+        })
+    );
 
     // 2. Toggle: Collapse large node groups
     menu.addItem((item) =>

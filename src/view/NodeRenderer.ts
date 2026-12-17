@@ -58,6 +58,12 @@ export class NodeRenderer {
 
     linkEl.textContent = displayText;
     sclBridge.styleLinkElement(linkEl, node.file, displayText);
+    
+    if (node.sclColor.length > 0) {
+      linkWrapper.style.setProperty("--rv-badge-color", node.sclColor);
+    } else {
+      linkWrapper.style.removeProperty("--rv-badge-color");
+    }
 
     node.friendGate.direction = node.assignedArea === "left" ? "right" : "left";
 

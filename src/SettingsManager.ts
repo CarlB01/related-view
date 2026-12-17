@@ -20,6 +20,7 @@ export class SettingsManager {
   public ignoreNameFragments: string = '';
   public displayAliases: boolean = false;
   public groupsCollapsed: boolean = false;
+  public siblingsCollapsed: boolean = false;
   public colorful: boolean = true; 
   public maxLabelLength: number = 0; // 0 = disabled (no truncation)
 

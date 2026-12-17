@@ -161,6 +161,14 @@ export class SettingTab extends PluginSettingTab {
             },
           },
           {
+            name: "Collapse parent siblings as default",
+            desc: "Hide sibling nodes in the right quadrant by default and add a +/- toggle button on parent nodes.",
+            control: {
+              type: "toggle",
+              key: "siblingsCollapsed",
+            },
+          },
+          {
             name: "Collapse large node groups as default",
             desc: "Automatically toggle larger grouped clusters into compact expanded button layers.",
             control: {
@@ -199,6 +207,7 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
     const toggleKeys = new Set([
       "displayAliases",
       "groupsCollapsed",
+      "siblingsCollapsed",
       "colorful",
     ]);
 

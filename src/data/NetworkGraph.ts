@@ -747,58 +747,55 @@ export class NetworkGraph {
 
 
   // #region PUBLIC HELPER FUNCTIONS
-    /**
-   * High-performance memory sorting engine consolidating nodes into explicit quadrant arrays.
-   * Leverages memory-safe clones via Array.from() to neutralize unintended asynchronous mutations.
-   * @param connections The active target collection stack (Array or Map-Set context).
-   * @param isSiblingQuadrant Flag triggering primary relational ordering for flank clusters.
-   */
   public getSortedNotesForQuadrant(connections: Node[] | Set<Node>, isSiblingQuadrant = false): Node[] {
     if (!connections) return [];
-    
+
     const notesArray = Array.from(connections);
     if (notesArray.length === 0) return [];
 
     return notesArray.sort((a, b) => {
-      // 1. PRIMARY WEIGHT SORT (Flank specific: Groups explicit siblings above bodytext siblings)
+      // 1. PRIMARY WEIGHT SORT: Faste relasjoner før løse relasjoner
       if (isSiblingQuadrant) {
         const orderA = relationOrder[a.relation] ?? 999;
         const orderB = relationOrder[b.relation] ?? 999;
         if (orderA !== orderB) return orderA - orderB;
       }
 
-      // 2. SECONDARY WEIGHT SORT: Frontmatter primary tag (Alphabetical alpha tracking)
-      const tagA = a.tags && a.tags.length > 0 ? a.tags[0] : null;
-      const tagB = b.tags && b.tags.length > 0 ? b.tags[0] : null;
+      // 2. SECONDARY WEIGHT SORT: Faktisk SCL-stylede noder FØR ustylede noder
+      const hasStyleA = a.sclColor.length > 0 || a.sclBgColor.length > 0;
+      const hasStyleB = b.sclColor.length > 0 || b.sclBgColor.length > 0;
+      if (hasStyleA !== hasStyleB) {
+        return hasStyleA ? -1 : 1;
+      }
 
+      // 3. TERTIARY WEIGHT SORT: Første tagg (frontmatter eller tekst) alfabetisk
+      const tagA = a.primarySortTag;
+      const tagB = b.primarySortTag;
       if (tagA !== tagB) {
-        if (!tagA) return 1;  // Routes unassigned elements down to the bottom gutters safely
+        if (!tagA) return 1;
         if (!tagB) return -1;
         return tagA.localeCompare(tagB);
       }
 
-      // 3. TERTIARY WEIGHT SORT: Structural relevance metric (Vault link density count)
+      // 4. QUATERNARY WEIGHT SORT: Link-tetthet
       const countA = a.connectionCount ?? 0;
       const countB = b.connectionCount ?? 0;
       if (countA !== countB) return countB - countA;
 
-      // 4. FALLBACK RESOLUTION: Final raw alphabetical string compare matching baseline names
+      // 5. FALLBACK: Alfabetisk på filnavn
       return a.basename.localeCompare(b.basename);
     });
   }
 
-  /**
-   * Consolidates node stacks dynamically into groups partitioned by their primary frontmatter tag.
-   * Leverages clean Map-reducers and sorts untagged segments securely down to the layout gutters.
-   * @param notes The target collection framework (Array or Set array structure).
-   * @returns An array mapping specialized tag collection boundaries.
-   */
   public groupByFirstTag(notes: Node[] | Set<Node>): TagGroupedCollection[] {
     const notesArray = Array.from(notes);
 
     const groups = notesArray.reduce((acc: Map<string, Node[]>, note) => {
-      const firstTag = note.tags?.[0]?.trim();
-      const groupKey = firstTag ? firstTag : "untagged";
+      const hasStyle = note.sclColor.length > 0 || note.sclBgColor.length > 0;
+      const firstTag = note.primarySortTag;
+
+      // Ustylede noder samles i én felles "untagged"-gruppe slik at de kan kollapses samlet
+      const groupKey = hasStyle ? (firstTag ?? "__styled__") : "untagged";
 
       if (!acc.has(groupKey)) {
         acc.set(groupKey, []);
@@ -809,10 +806,12 @@ export class NetworkGraph {
     }, new Map<string, Node[]>());
 
     return Array.from(groups.entries())
-      .map(([tag, notes]) => ({ tag, notes }))
+      .map(([tag, groupNotes]) => ({ tag, notes: groupNotes }))
       .sort((a, b) => {
         if (a.tag === "untagged") return 1;
         if (b.tag === "untagged") return -1;
+        if (a.tag === "__styled__") return 1;
+        if (b.tag === "__styled__") return -1;
         return a.tag.localeCompare(b.tag);
       });
   }
@@ -925,4 +924,5 @@ export class NetworkGraph {
     void this.executeUpdate(file);
   }
   // #endregion
+
 }

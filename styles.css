@@ -124,6 +124,10 @@
   background-color: transparent;
   overflow: hidden;
   box-sizing: border-box;
+  
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 
   .rv-area {
     position: absolute;
@@ -190,7 +194,7 @@
     width: fit-content;
     max-width: 92%;
     max-height: calc(anchor(top) - 2em);
-    padding: 0.1em 0.1em;
+    padding: 0.1em 1.2em 0.8em 0.6em; 
     align-items: flex-end;
   }
 
@@ -361,7 +365,17 @@
     margin-top: 0;
   }
 
-  .item.hidden {
+  /* Kun noder med +/- knapp får ekstra luft under seg */
+  .rv-area.upper .item:has(.rv-parent-toggle-btn) {
+    margin-bottom: 0.65em;
+  }
+
+  .rv-area.upper .rv-columns > .item:has(.rv-parent-toggle-btn):last-child {
+    margin-bottom: 0;
+  }
+
+  .item.hidden,
+  .item.is-parent-collapsed {
     display: none;
   }
 }
@@ -556,10 +570,14 @@
 }
 
 /* =================================================================== */
-/* 11. GROUP BADGE (PLUS MINUS) (Tactile switch) */
+/* 11. GROUP BADGE (PLUS MINUS) (Tactile switch)                       */
+/* =================================================================== */
 .rv-container {
   .item.rv-first-in-group .rv-plusminus {
-    position: relative; 
+    --rv-pill-fg: var(--text-muted);
+    --rv-pill-bg: var(--rv-bg-color);
+
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -567,36 +585,33 @@
 
     top: 0;
     right: 0;
-    margin: 0 auto 0.2em auto; 
-    
-    /* 🌟 FIX: Force explicit fit-content geometry boundary metrics */
+    margin: 0 0 0.2em auto;
     width: fit-content;
     min-width: max-content;
     height: auto;
-    
-    /* 🌟 FIX: Added padding air bounds (0.65em) to prevent the text thread from hitting borders */
-    padding: 0.18em 0.65em; 
+    padding: 0.18em 0.65em;
     z-index: var(--rv-plusminus-z-index);
-    
-    border: 1.5px solid var(--border-color); 
-    border-radius: 1.5em; 
-    
-    /* 🌟 COMPACT FONTS SCHEMAS (Cleaned up letter-spacing squeeze) */
+
+    border: 1.5px solid color-mix(in srgb, var(--rv-pill-fg) 45%, var(--border-color));
+    border-radius: 1.5em;
+
     font-family: var(--font-interface), "Arial Narrow", -apple-system-short-monospace, sans-serif;
-    font-stretch: condensed;       
-    font-size: calc(var(--rv-font-size) * 0.85); 
-    font-weight: 800;    
+    font-stretch: condensed;
+    font-size: calc(var(--rv-font-size) * 0.85);
+    font-weight: 800;
     line-height: 1;
-    
+
     break-inside: avoid;
     -webkit-column-break-inside: avoid;
     white-space: nowrap;
-    
-    color: var(--text-muted);
+
+    color: var(--rv-pill-fg);
     cursor: pointer;
-    background-color: var(--rv-bg-color);
-    box-shadow: 0 0.1em 0.25em rgba(0, 0, 0, 0.15); 
-    
+    background-color: color-mix(in srgb, var(--rv-pill-bg), transparent var(--rv-item-transparency));
+    backdrop-filter: var(--rv-blur);
+    -webkit-backdrop-filter: var(--rv-blur);
+    box-shadow: 0 0.1em 0.25em rgba(0, 0, 0, 0.15);
+
     transform: scale(1);
     transition: background-color var(--rv-glow-speed) ease-out,
                 border-color var(--rv-glow-speed) ease-out,
@@ -604,29 +619,40 @@
                 transform var(--rv-glow-speed) ease-out;
   }
 
+  /* Inverter fargene ved hover */
   .item.rv-first-in-group .rv-plusminus:hover {
-    background-color: var(--interactive-accent); 
-    border-color: var(--interactive-accent);
-    color: white;
+    color: var(--rv-pill-bg);
+    background-color: var(--rv-pill-fg);
+    border-color: var(--rv-pill-fg);
     transform: var(--rv-link-transform);
   }
 }
 
 /* =================================================================== */
-/* 12. INFO BUTTON & INTERACTIVE HIDDEN SNAPSHOT LAYOUT */
+/* 12. NODE BADGE BUTTONS (INFO & PARENT +/-) & IGNORED POPUP          */
+/* =================================================================== */
 .rv-container {
-  .rv-info-btn {
+  /* Arv farge fra nodens SCL-tekstfarge hvis den finnes, ellers --text-accent */
+  .rv-linkdiv {
+    --rv-badge-color: var(--text-accent);
+  }
+
+  .rv-linkdiv:has(.rv-node-link[style*="--scl-color"]) {
+    --rv-badge-color: var(--scl-color);
+  }
+
+  /* Felles utseende for sirkulære node-knapper (info + parent +/-) */
+  :is(.rv-info-btn, .rv-parent-toggle-btn) {
     position: absolute;
-    top: -0.4em;
-    right: -1.3em;
     width: 1.5em;
     height: 1.5em;
     border-radius: 50%;
-    border: 0.06em solid;
+    border: 0.06em solid currentColor;
     z-index: var(--rv-info-btn-z-index);
     font-size: calc(var(--rv-font-size) * 0.95);
-    font-weight: 999;
-    color: var(--text-accent); 
+    font-weight: 900;
+    line-height: 1;
+    color: var(--rv-badge-color);
     background-color: var(--rv-bg-color);
     text-align: center;
     cursor: pointer;
@@ -637,16 +663,27 @@
     transition: all var(--rv-glow-speed) ease-out;
   }
 
-  .rv-info-btn:hover {
-    cursor: pointer;
-    color: var(--text-on-accent, white);
-    background: var(--text-accent);
-    border-color: var(--text-accent);
+  /* Info-knapp på center: øverst til høyre */
+  .rv-info-btn {
+    top: -0.4em;
+    right: -1.3em;
+  }
+
+  /* Parent +/- knapp: rett til høyre for nedre ut-gate, med samme hjørneoverlapp */
+  .rv-parent-toggle-btn {
+    bottom: -1.2em;
+    left: calc(50% + 1.05em);
+  }
+
+  :is(.rv-info-btn, .rv-parent-toggle-btn):hover {
+    color: var(--rv-bg);
+    background-color: var(--rv-badge-color);
+    border-color: var(--rv-badge-color);
     transform: translateY(-1px) scale(1.08);
     filter: saturate(1.15);
     box-shadow:
-      0 0 0 0.25em color-mix(in srgb, var(--text-accent) 25%, transparent),
-      0 0.3em 1em color-mix(in srgb, var(--text-accent) 35%, transparent);
+      0 0 0 0.25em color-mix(in srgb, var(--rv-badge-color) 25%, transparent),
+      0 0.3em 1em color-mix(in srgb, var(--rv-badge-color) 35%, transparent);
   }
 
   .rv-info-hover {
@@ -857,14 +894,4 @@
   .item.is-label-expanded .rv-linkdiv {
     z-index: 30;
   }
-}
-
-/* =================================================================== */
-/* 16. CONTEXT MENU                                       */
-/* =================================================================== */
-
-.workspace-leaf .workspace-leaf-content .view-content.rv-container {
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }

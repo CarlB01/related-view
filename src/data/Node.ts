@@ -15,6 +15,7 @@ export class Node {
 
   readonly aliases: string[];
   readonly tags: string[]; // Sanitized in lowercase keys for high-velocity O(1) matching passes  
+  readonly primarySortTag: string | null; // Første tagg fra frontmatter ELLER brødtekst (for sortering/gruppering)
   readonly rawFrontmatter: import("obsidian").FrontMatterCache | null;
   
   readonly isInitiallyIgnored: boolean;
@@ -70,6 +71,7 @@ export class Node {
     displayText: string, 
     aliases: string[], 
     tags: string[], 
+    primarySortTag: string | null,
     isInitiallyIgnored: boolean,
     frontmatter: import("obsidian").FrontMatterCache | null,
     normalizedBasename: string
@@ -80,6 +82,7 @@ export class Node {
     this.displayText = displayText;
     this.aliases = aliases;
     this.tags = tags;
+    this.primarySortTag = primarySortTag;
     this.isInitiallyIgnored = isInitiallyIgnored;
     this.rawFrontmatter = frontmatter;
     this.normalizedBasename = normalizedBasename; 
@@ -107,13 +110,31 @@ export class Node {
 
     const nativeAliases = parseFrontMatterAliases(frontmatter) ?? [];
     const nativeTags = parseFrontMatterTags(frontmatter) ?? [];
-    const cleanLowercaseTags = nativeTags.map(tag => tag.trim().toLowerCase());
+    const cleanLowercaseTags = nativeTags.map((tag) =>
+      tag.replace(/^#+/, "").trim().toLowerCase().normalize("NFC")
+    );
+
+    // Finn første tagg (prioriter frontmatter, deretter første inline-tagg i cache.tags)
+    const firstInlineTag =
+      cache.tags?.[0]?.tag.replace(/^#+/, "").trim().toLowerCase().normalize("NFC") ?? null;
+    const primarySortTag = cleanLowercaseTags[0] ?? firstInlineTag;
 
     const displayText = useAlias ? (nativeAliases?.[0] ?? basename) : basename;
 
     const isIgnored = StringUtils.foundPart(path, optIgnoreFragments) || 
                       StringUtils.hasAnyOf(cleanLowercaseTags, optIgnoreTags);
 
-    return new Node(file, path, basename, displayText, nativeAliases, cleanLowercaseTags, isIgnored, frontmatter, normalizedBasename);
+    return new Node(
+      file, 
+      path, 
+      basename, 
+      displayText, 
+      nativeAliases, 
+      cleanLowercaseTags, 
+      primarySortTag,
+      isIgnored, 
+      frontmatter, 
+      normalizedBasename
+    );
   }
 }

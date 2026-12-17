@@ -36,15 +36,32 @@ export class GroupToggleManager {
     }
   }
 
-  public buildPlusMinusBtn(firstNoteDiv: HTMLElement, group: { tag: string; notes: Node[] }, startsClosed: boolean): HTMLElement {
+  public buildPlusMinusBtn(
+    firstNoteDiv: HTMLElement,
+    group: { tag: string; notes: Node[] },
+    startsClosed: boolean
+  ): HTMLElement {
     const count = group.notes.length.toString();
-    const cleanTagName = group.tag.replace(/^#/, "");
+    const cleanTagName = group.tag === "untagged" ? "other" : group.tag.replace(/^#/, "");
     const button = firstNoteDiv.createDiv(RV.PLUS_MINUS_BTN);
-    
-    button.textContent = startsClosed ? `${RV.PLUS}${cleanTagName}(${count})` : `${RV.MINUS}${cleanTagName}(${count})`; 
+
+    button.textContent = startsClosed
+      ? `${RV.PLUS}${cleanTagName}(${count})`
+      : `${RV.MINUS}${cleanTagName}(${count})`;
     button.setAttribute("data-count", count);
     button.setAttribute("data-tag", group.tag);
-    button.setAttribute('data-link-tags', group.tag);
+    button.setAttribute("data-link-tags", group.tag);
+
+    // Arv tekst- og bakgrunnsfarge fra gruppens første node (SCL-styling)
+    const leadNode = group.notes[0];
+    if (leadNode) {
+      if (leadNode.sclColor.length > 0) {
+        button.style.setProperty("--rv-pill-fg", leadNode.sclColor);
+      }
+      if (leadNode.sclBgColor.length > 0) {
+        button.style.setProperty("--rv-pill-bg", leadNode.sclBgColor);
+      }
+    }
 
     // Lagre direkte kobling til gruppens noder
     this.groupNotesByBtn.set(button, group.notes);
@@ -64,7 +81,8 @@ export class GroupToggleManager {
 
     const isExpanding = (target.textContent ?? "").includes(RV.PLUS);
     const count = items.length.toString();
-    const cleanTagName = (target.getAttribute("data-tag") ?? "").replace(/^#/, "");
+    const rawTag = target.getAttribute("data-tag") ?? "";
+    const cleanTagName = rawTag === "untagged" ? "other" : rawTag.replace(/^#/, "");
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
