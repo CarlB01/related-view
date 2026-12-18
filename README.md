@@ -5,93 +5,90 @@
 [![Downloads](https://img.shields.io/github/downloads/CarlB01/related-view/total)](https://github.com/CarlB01/related-view/releases)
 [![Stars](https://img.shields.io/github/stars/CarlB01/related-view)](https://github.com/CarlB01/related-view/stargazers)
 
-# ✨ Related-View for Obsidian
-The successor of 'myBrain', 'related-view' is a bidirectional structural graph network that maps, classifies, and visualizes connections within your vault using 'theBrain.com' rules. It maps, classifies, and visualizes connections within your vault in real-time. Built specifically for users who need instant relational awareness without heavy database overhead.
+# ✨ Related Nodes (Related-View) for Obsidian
 
-> "Structure is liberation. Your notes belong to you, and your graph should think the way you do."
+A fast, organic, bidirectional graph view designed to live right inside your Obsidian sidebar—or pop out into its own dedicated window. **Related Nodes** maps, classifies, and visualizes how your active note connects to the rest of your vault in real time, without heavy database overhead.
 
-Your settings are automatically migrated to Related Notes from myBrain as long as they both are installed. 
-
+> *"Structure is liberation. Your notes belong to you, and your graph should adapt to the way you think."*
 
 ---
 
-## 🚀 Features (as migrated from myBrain):
+## 🌟 Why Related Nodes?
 
-This update introduces automated Obsidian setting compliance and an advanced interactive inspection panel for hidden vault tracking.
+The built-in Obsidian graph is often too minimal to read at a glance, while full-screen node canvases take over your workspace and demand too much screen space. **Related Nodes** bridges that gap: an intuitive, spatial neighborhood view that stays out of your way until you need it—and expands smoothly when you want to explore deeper.
 
-- **Privacy & Settings Compliance:** Fully integrated with Obsidian's core folder settings. The graph now automatically skips and filters out notes located inside your globally configured "Excluded files" directories right at birth.
-- **Hidden / Cause Inspection Panel:** Enhanced the status badge (`i`) on the center node. Desktop users can now use **Cmd/Ctrl/Alt + Hover** (or standard click), and mobile users can **Long-Press** the badge to open a live, glowing telemetry list breakdown.
-- **Dynamic Rule Grouping:** Suppressed nodes matching your plugin blacklist filters are compiled in memory and instantly partitioned into isolated dropdown clusters inside the popup panel based on the exact rule that filtered them (e.g., specific `#tags` or filename `@fragments`).
-- **Scan-Speed Layout Protection:** Completely refactored the vector line tracing boundaries. By pre-computing area dimensions exactly once per paint loop, the graph guarantees high-velocity scroll operations and completely eradicates phantom clipping trimmings.
+<img src="images/overview-organic-layout.gif" alt="Related Nodes organic sidebar layout and horizontal scrolling" style="max-width: 100%; width: 600px; height: auto; border-radius: 8px;">
+<!-- 💡 ILLUSTRATION IDEA 1 (overview-organic-layout.gif):
+Show the plugin in the left or right sidebar as you click through 2–3 different notes. Highlight how the 4 quadrants (Parents, Friends, Siblings, Children) rearrange organically, with smooth horizontal scrolling and colored connection lines. -->
 
 ---
 
-**Typical display**
+## 🚀 Key Features
 
-<img src="images/mybrain2.gif" alt="Related View typical display" style="max-width: 100%; width: 500px; height: auto; border-radius: 8px;">
+### 🧭 Organic Layout & Smart Space Utilization
+* **Four Semantic Quadrants:** Automatically organizes connections around your active center note into **Parents** (top), **Friends** (left), **Siblings** (right), and **Children** (bottom).
+* **Adaptive Space Sharing:** When your left (Friends) or right (Siblings) section is empty or collapsed, the graph automatically shifts to reclaim the freed-up space—and stays balanced in the center when both sides are tucked away.
+* **Smooth Horizontal & Vertical Scrolling:** Designed specifically for narrow sidebars on both desktop and mobile (iPhone/iPad), allowing effortless horizontal panning across multi-column areas.
+* **Pop-Out Window Support:** Drag the Related Nodes tab out into a floating or secondary Obsidian window for a spacious, multi-monitor overview.
 
-**In a crowded environment**
+### 🪄 Expandable Drawers (Portals) for Crowded Graphs
+* **Pop-Out Area Drawers:** (Mac/PC) When your *Children* (bottom) or *Siblings* (right) areas contain many notes inside a narrow sidebar, hovering or tapping to expand pops the section out into a floating, glass-blurred drawer—bringing all connection lines cleanly along with it without covering your other notes.
 
-<img src="images/mybraindemo.gif" alt="Related View denser example" style="max-width: 100%; width: 500px; height: auto; border-radius: 8px;">
+<img src="images/drawer-expand-demo.gif" alt="Expanding the lower and right quadrants into floating drawers" style="max-width: 100%; width: 600px; height: auto; border-radius: 8px;">
+<!-- 💡 ILLUSTRATION IDEA 2 (drawer-expand-demo.gif):
+Show a crowded note in a narrow sidebar where the lower or right area expands out over the main editor pane like a drawer, revealing all columns and glowing connection lines. -->
+
+### 🎛️ Granular Collapse & Focus Controls
+* **Collapse Parent Siblings (`+` / `−`):** Every parent node with sibling notes gets a circular `+` / `−` badge so you can hide or reveal each parent's branch individually—or collapse them all by default in Settings.
+* **Collapse Friends (`+` / `−`):** Toggle the entire left Friends quadrant directly from a badge on the center node to instantly declutter your view.
+* **Color-Matched Tag Groups:** Large clusters of notes sharing the same tag automatically group into compact, color-matched `+tag(count)` pills that expand and collapse on click.
+* **Max Node Label Length:** Keep dense graphs tidy by truncating long note titles with `…` after a chosen number of characters. Hovering over any truncated node smoothly reveals its full title above neighboring cards without shifting the layout.
+
+<img src="images/collapse-and-hover-demo.gif" alt="Collapsing parent branches, tag groups, and hovering truncated labels" style="max-width: 100%; width: 600px; height: auto; border-radius: 8px;">
+<!-- 💡 ILLUSTRATION IDEA 3 (collapse-and-hover-demo.gif):
+Demonstrate clicking +/- on a parent node, expanding a +tag(5) pill, and hovering over a truncated long note title to show it expanding cleanly over neighbors. -->
+
+### ⚡ Quick Context Menu (Desktop & Mobile)
+* **Instant Controls Anywhere:** Right-click on desktop—or **long-press** on iPhone and iPad—anywhere on the empty graph background to open a native quick menu. Toggle aliases, collapse rules, colorful links, or switch max label lengths on the fly without leaving your workspace.
+
+<img src="images/context-menu-demo.png" alt="Quick context menu on background right-click or long-press" style="max-width: 100%; width: 450px; height: auto; border-radius: 8px;">
+<!-- 💡 ILLUSTRATION IDEA 4 (context-menu-demo.png):
+A clean screenshot showing the right-click / long-press background menu open over the graph with quick toggles and label length presets. -->
+
+### 🎨 Deep Re-Supercharged Links Integration
+* **Full Visual Inheritance:** Automatically picks up your tag-based colors, background tints, borders, and icons from [Re-Supercharged Links](https://github.com/CarlB01/re-supercharged-links).
+* **Color-Coded Lines, Gates & Badges:** Connection lines, directional ports (gates), group pills, and node toggle buttons dynamically inherit your note colors for effortless visual scanning—with full light and dark mode support.
+* **Smart Tag-First Sorting:** Styled and tagged notes (whether tagged in frontmatter or inline in the note body) are automatically grouped and sorted ahead of unstyled links in every quadrant.
+
+### 🔍 Hidden / Exclusion Inspection Panel
+* **Telemetry Badge (`i`):** Click (or **Cmd/Ctrl/Alt + Hover** on desktop, **Long-Press** on mobile) the `i` badge on the center node to inspect notes filtered out by your custom blacklist rules, neatly grouped by the exact `#tag` or filename fragment that hid them.
 
 ---
 
 ## 📦 Installation
 
-### Option 1: Community Plugins (recommended)
-* Search for `Related nodes` in Obsidian's Community Plugins.
-* Click **Install** and then **Enable**.
+### Option 1: Community Plugins (Recommended)
+1. Open **Settings → Community Plugins** in Obsidian.
+2. Search for **Related nodes**.
+3. Click **Install**, then **Enable**.
 
-### Option 2: BRAT (beta/testing)
-* Install the `BRAT` plugin from Community Plugins.
-* Go to BRAT settings -> Add Beta Plugin.
-* Paste this repository URL: `https://github.com/CarlB01/related-view`
+### Option 2: BRAT (Beta / Early Access)
+1. Install the **BRAT** plugin from Community Plugins.
+2. Go to **BRAT Settings → Add Beta Plugin**.
+3. Paste `https://github.com` and enable the plugin.
 
-### Option 3: Manual installation
-* Download the latest release (`main.js`, `manifest.json`, `styles.css`).
-* Create a folder named `related-view` inside your vault under `.obsidian/plugins/`.
-* Move the downloaded files into that folder and restart Obsidian.
+### Option 3: Manual Installation
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/CarlB01/related-view/releases).
+2. Create a folder named `related-view` inside `.obsidian/plugins/` in your vault.
+3. Move the downloaded files into the folder and reload Obsidian.
 
 ---
 
 ## 🚀 Quick Start Guide
 
-Get up and running with **Related nodes** in less than 2 minutes. The plugin works automatically with your existing links, but you can unlock its full power using note properties (frontmatter).
+Related Nodes works immediately with your existing `[[wikilinks]]`, and becomes even more powerful when you define relationships in your note properties (YAML frontmatter).
 
-### 1. The 5-Minute Layout Map
-Related nodes automatically organizes your vault relative to your active note based on how you link them:
-
-* **Parents:** Add links to your parent notes in the frontmatter properties.
-* **Friends:** Lateral peer connections. *Note: It is enough that **just one** of the notes explicitly defines the other as a friend in its properties.*
-* **Siblings:** Notes that share the exact same parent note. *Note: You do not define siblings manually; Related View calculates and computes them automatically based on shared parents.*
-* **Children:** Standard forward links present inside your body text, or explicitly defined child properties.
-
-💡 **Smart Link Direction:** You don't need to worry about link directionality for hierarchies. Whether a parent links down to a child, or a child links up to a parent, Related View automatically resolves the relationship and routes them into the correct semantic quadrants.
-
-### 2. Configure Your Note Properties (Optional)
-To tell related-view explicitly how notes are related, add these keys to your note's properties (YAML frontmatter):
-
-```yaml
----
-parents: [[My Parent Note]]
-children: [[My Child Note]]
-friends: [[My Friend Note]]
----
-```
-
-*(You can customize these property names under **Settings → Related nodes** if you prefer using `up`, `down`, `peer`, etc.).*
-
-### 3. Open the View
-You can open the semantic graph view in two ways:
-
-* **Method 1 (Fastest):** Click the ✨ (**Sparkle**) icon in your Obsidian left ribbon/toolbar.
-* **Method 2:** Open the command palette (`Ctrl+P` or `Cmd+P`), type `Related nodes: Open semantic graph view`, and press Enter.
-
-*Tip: Drag and drop the opened related-view tab anywhere you like in your workspace sidebar or main layout!*
-
----
-
-## 🎨 Conceptual Layout Matrix
+### 1. How Relationships Are Mapped
 
 ```text
            PARENTS
@@ -101,101 +98,86 @@ You can open the semantic graph view in two ways:
 FRIENDS ◄► CENTER   SIBLINGS
              │
              ▼
-           CHILDREN 
+           CHILDREN
 ```
-### Architectural Mapping Matrix
 
-| Quadrant Area | Target Content Routing | Sourcing Logic |
+| Quadrant Area | What Appears Here | How It Is Discovered |
 | :--- | :--- | :--- |
-| **`PARENTS`** *(Upper)* | Native structural ancestors and collection headers. | Sourced explicitly via your configured properties/tags. |
-| **`FRIENDS`** *(Left)* | Reciprocal lateral relationships and peer connections. | Routed horizontally via direct cross-links. |
-| **`CENTER NOTE`** | The active focus anchor context of the current viewport. | Binds the primary origin coordinates live. |
-| **`CHILDREN`** *(Lower)* | Downstream target children and unmapped core links. | Sourced from child fields and raw bodytext tokens. |
-| **`SIBLINGS`** *(Right)* | Peer cluster nodes sharing a mutual parent anchor. | Tier 1: Verified frontmatter. Tier 2: Bodytext siblings. |
+| **`PARENTS`** *(Top)* | Ancestors, parent topics, or MOCs. | Configured parent properties or frontmatter `#tags`. |
+| **`FRIENDS`** *(Left)* | Lateral peer notes and related concepts. | Configured friend properties or frontmatter `#tags` *(one-way link is enough)*. |
+| **`CENTER`** | Your currently active note. | Anchors the entire spatial layout. |
+| **`CHILDREN`** *(Bottom)* | Sub-notes, details, and general links. | Child properties/tags first, followed by body-text links (`undefined`). |
+| **`SIBLINGS`** *(Right)* | Other notes sharing the same parent(s). | Tier 1: Explicit frontmatter siblings. Tier 2: Body-text siblings. |
 
-### How undefined nodes are handled
-- Links from the center note that are not explicitly defined as children are treated as **undefined** and automatically gathered at the **bottom of the lower area**.
-- In the **Siblings** group, undefined siblings are sorted **last**.
+💡 **Bidirectional Resolution:** You never need to maintain links in both files. Whether a parent links down to a child or a child links up to a parent, Related Nodes resolves both directions automatically.
 
-### Collapse groups
-When a quadrant contains many nodes of the same type, they can optionally be **collapsed** with a **+/- button** to keep the view clean and readable.
+### 2. Optional Frontmatter Setup
+Add any of these properties to your notes (all property names and `#tags` are customizable in **Settings → Related nodes**):
+
+```yaml
+---
+parents: [[Project Overview]]
+children: [[Meeting Notes]]
+friends: [[Design System]]
+---
+```
+
+### 3. Opening the View
+
+* **On Desktop (Mac/Windows/Linux):**
+  * Click the ✨ (**Sparkle**) icon in the left ribbon, **or**
+  * Open the Command Palette (`Cmd/Ctrl + P`) and run **`Related nodes: Open semantic graph view`**.
+* **On iPhone & iPad:**
+  * **Swipe down** from the top of any note to open the Command Palette, then search for **`Related nodes`**.
+  * *Pro Tip for Mobile:* Once opened, the view docks itself in your **left sidebar**. It stays parked out of sight while you read or write, and is always just **one swipe inward from the left edge** of your screen. You can also pin the command to your **Mobile Toolbar** (or set it as your **Quick Action**) under **Settings → Mobile**.
 
 ---
 
-## ⚡ Technical Core & Architecture
+## ⚡ Technical Architecture & Performance
 
-Unlike traditional graph views that treat your vault as a heavy database requiring constant query-chain parsing, **related-view operates as an on-demand memory network**. It functions as a lightweight logical overlay, translating native Obsidian cache footprints into structured visual matrices.
+* **Zero-Database Memory Network:** Operates directly on Obsidian's internal in-memory metadata cache—no external database indexing, no disk polling, and instant updates as you navigate.
+* **Modern CSS Anchor & Flex Layout:** Built on responsive Flexbox columns and CSS Anchor Positioning with hardware-accelerated scrolling, touch-friendly hit targets for iOS, and dual-layer SVG portals for clean z-index separation.
+* **Low Memory & Battery Footprint:** String normalization and tag indexing happen once per note load, while debounced redraws and element recycling keep frame rates smooth even in large vaults.
 
-### 💨 Near-Instant Cache Performance
-* **No Database Bottlenecks:** `related-view` interfaces directly with Obsidian's internal memory maps, bypassing external indexing threads entirely.
-* **Constant-Time Filtering:** All property mappings and tag trajectories are processed into lightning-fast lookup tables. Searching for rules takes a fraction of a microsecond.
-* **Smart Connection Mapping:** While analyzing overlapping cross-network paths naturally requires a deep check, the inner-loop is optimized down to raw dictionary pointers (`resolvedLinks[A]?.[B]`) to protect your CPU.
-
-### 🔋 Hardware-Friendly Footprint
-* **Garbage Collection Prevention:** Deep iteration loops are protected from memory allocation spikes. The system recycles raw pointer variables, generating zero mid-loop array garbage and saving laptop battery.
-* **Processed Once:** Heavy string-lowercasing and emoji-stabilization routines are executed exactly once when a note is loaded into memory, completely sparing the rendering loop from redundant labor.
-* **Debounced Reflows:** Rapid-fire keystrokes or large folder renames are safely collapsed into a single, coordinated redrawing pass.
-
-> 📖 **Deep Dive:** Looking for the unvarnished engineering truths, data structures, and edge-case handling? Read the comprehensive [Technical Description](./technical%20description.md).
-
-### Re-supercharged Links Ready
-Respects your existing tag-based font colors, customized icons, and core appearance settings natively out of the box. (Consider [re-supercharged links](https://github.com/CarlB01/re-supercharged-links) with support for light/dark mode - and more).
-
-### Dynamic Top-to-Bottom Column Wrapping
-Unlike standard horizontal CSS flex layouts, related-view utilizes CSS Multi-column layout containers inside its responsive areas. 
+> 📖 Want to dive deeper into the data structures and rendering pipeline? Read the [Technical Description](./technical%20description.md)- needs updating.
 
 ---
 
-## 🔒 Privacy, Security & Permissions
+## 🔒 Privacy & Dual-Layer Exclusion
 
-This repository triggers an automated notice during the Obsidian community submission check called **Vault Enumeration** because it utilizes `app.vault.getMarkdownFiles()`. This behavior is completely intentional and represents the structural foundation required for the semantic graph to function.
+Related Nodes operates **100% locally in memory** on your device. No note titles, metadata, or file paths are ever transmitted externally.
 
-### 🛡️ Dual-Layer Exclusion Architecture (Critical Distinction)
-
-To guarantee both maximum privacy and deep relational integrity, `related-view` operates using a strict two-layer filtering architecture. It is vital to distinguish how these layers handle data:
-
-1. **Layer 1: Obsidian Core Exclusion (`metadataCache.isTargetIgnored`)**
-   - **Behavior:** Files matching Obsidian's global "Excluded files" app settings are intercepted *before* graph indexing occurs. 
-   - **Impact:** These records are completely blocked from entering the plugin's environment. They are never instantiated as `Node` memory models, carry zero performance footprint, and **will not appear** in the `Hidden / Cause` inspection popup because they do not exist inside the plugin's data cache.
-
-2. **Layer 2: Custom related-view Blacklist Filters (`ignoreTags` / `ignoreNameFragments`)**
-   - **Behavior:** Files that are part of the active graph network but match your custom plugin rules (e.g., `#private` or `@` fragments) are captured dynamically during relationship mapping.
-   - **Impact:** These notes are gracefully suppressed from the main visual quadrants, stored in an isolated, pre-compiled tracking cache (`ignoredNotes`), and are **exclusively compiled** inside the interactive `Hidden / Cause` panel for telemetry inspection.
-
-- **Total Data Isolation:** Regardless of the filtering layer, all relationship calculations and caches are handled entirely in-memory on your local hardware device. Note metadata, file paths, and content strings are **never** serialized, tracked, or transmitted to external endpoints.
+1. **Layer 1 — Obsidian Core Exclusions (`metadataCache.isTargetIgnored`):** Files matching Obsidian's global *Excluded files* setting are skipped before graph indexing begins and never enter memory.
+2. **Layer 2 — Custom Blacklist Filters (`ignoreTags` / `ignoreNameFragments`):** Notes matching your custom blacklist rules are hidden from the graph quadrants and stored locally so you can inspect why they were filtered via the center node's `i` panel.
 
 ---
 
-## 📰 The Backstory & Legacy - rethinking the 'myBrain' branding.
+## 🔭 Roadmap & What's Next
 
-As i began on 'myBrain' in spring 2026, developing a living 'theBrain' inside obsidian, it's name sibling 'excalibrain' had been dormant and not receiving any real attention for several years. I thought that was the end for excalibrain, and this was the time for taking action Hence the 'myBrain' id/name. A few months later the REAL successor of theBrain was launched. I also discovered another add-on, 'theBrain.ai'. For these two reasons, I went back to the original idea of making a somewhat 'generic' add-on. To blend in. like "Calendar", or "canvas". 
+Development follows a clear, step-by-step progression:
 
-So, do we need ANOTHER graph plugin? I think so, for the time being. 
-I just want to have a real, simple, graph-like structure in my side panel with as much readable link information as possible. The built-in node-graph is too minimalistic, others graps are sometimes too complex (or too slow), and requires too much screen space. To me, then, there is only two options: An outlining system, like Licat and Silver's **Dynalist**, and **theBrain** by Harlan and the creators of TheBrain.
+* [x] **Rich Interactive Controls:** Colorized lines and gates, expandable drawers, parent/friend collapse toggles, label truncation, and quick background context menus.
+* [ ] **Intelligent Area & Space Allocation:** Next up is making the larger quadrants even smarter—dynamically balancing and redistributing available screen space based on where your notes actually live.
+* [ ] **Deep Performance & Code Optimization:** Refining internal caching and rendering passes to make large-graph updates even faster and lighter.
+* [ ] **On-the-Fly Relationship Editing:** Add or modify parent, child, and friend links directly from node context menus.
+* [ ] **Inline Image Previews & Encrypted Block Support:** Decode linked image assets inline and add specialized handling for *Meld Encrypt* blocks.
 
-What next? Well, I have delivered on coloring lines and connections. 
-Then the styling of links forced another decision, and I want for a re-supercharged links plugin. "My side project". It was a real time eater, but the result is nice? 
+---
 
-## future plan
+## 📰 Backstory
 
-My love for graph building will keep me here as long as it takes, and I will try to make this plugin as useful to obsidian and the community as I can.
+What started in spring 2026 as a personal experiment inspired by classic spatial outliners like *TheBrain* and *ExcaliBrain* has evolved into **Related Nodes**: a clean, native-feeling Obsidian extension built to blend seamlessly into any workflow—whether you use structured frontmatter hierarchies or organic daily notes.
 
-- [x] Colorize Lines & Gates: This update adds colorization for relationship lines and gate nodes, improving readability and direction-scanning in dense graphs. (v1.0.38). 
-- [ ] Interactive context popup menus to add parents/children on the fly.
-- [ ] Multi-generation expansion toggles to view grandparents/grandchildren rows.
-- [ ] Inline node image decoding when targeted hyperlink references represent image assets.
-- [ ] Specialized handling of decrypted content blocks protected by *Meld Encrypt* (if possible).
+*Legacy note: If you previously used the early `myBrain` build, your settings migrate automatically to Related Nodes when both are installed.*
 
 ---
 
 ## 🤝 Acknowledgments
 
-This plugin would not exist without the immense inspiration, code legacy studies, and cognitive frameworks pioneered by:
-
-* **Harlan and the creators of TheBrain** for proving that structured association is a beautiful way to organize human knowledge.
-* **Zsolt Viczián** for creating *ExcaliBrain*, for the short and motivating period of collaboration, and for inspiring the native renaissance of this structure.
-* **Licat and Silver** for giving the world Obsidian, an extensible, local-first ecosystem where we can build anything.
+* **Harlan and the creators of TheBrain** for pioneering spatial associative knowledge graphs.
+* **Zsolt Viczián** for *ExcaliBrain* and inspiring the Obsidian community around structured visual thinking.
+* **Licat and Silver** for building Obsidian and its extensible local-first ecosystem.
 
 ---
 
-*Developed with passion by a healthcare worker who loves graphs and believes semantic structure should belong to everyone. If you enjoy this work, consider starring the repository!*
+*Developed with passion by a healthcare worker who loves graphs and believes semantic structure should belong to everyone. If you find this plugin useful, consider starring the repository!*

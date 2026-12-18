@@ -7,6 +7,7 @@ export class PopupManager {
   public activeInfoPopup: HTMLElement | null = null;
   private containerEl: HTMLElement;
   private plugin: RelatedViewPlugin;
+  private boundOutsideDismissHandler: ((event: Event) => void) | null = null;
 
   constructor(containerEl: HTMLElement, plugin: RelatedViewPlugin) {
     this.containerEl = containerEl;
@@ -14,6 +15,14 @@ export class PopupManager {
   }
 
   public cleanupPopup(): void {
+    if (this.boundOutsideDismissHandler !== null) {
+      const doc = this.containerEl.ownerDocument;
+      const win = doc.defaultView ?? window;
+      win.removeEventListener("pointerdown", this.boundOutsideDismissHandler, true);
+      win.removeEventListener("touchstart", this.boundOutsideDismissHandler, true);
+      doc.removeEventListener("click", this.boundOutsideDismissHandler, true);
+      this.boundOutsideDismissHandler = null;
+    }
     if (this.activeInfoPopup) {
       this.activeInfoPopup.remove();
       this.activeInfoPopup = null;
@@ -106,12 +115,31 @@ export class PopupManager {
     this.containerEl.appendChild(this.activeInfoPopup);
     this.repositionPopup(target);
 
-    window.setTimeout(() => {
-      this.plugin.registerDomEvent(document, "click", (clickEvent: MouseEvent) => {
-        if (!this.activeInfoPopup) return;
-        if (!(clickEvent.target as HTMLElement).closest(`.${RV.INFO_BTN}`)) this.cleanupPopup();
-      }, { once: true });
-    }, 50);
+    const openedAt = Date.now();
+    const doc = this.containerEl.ownerDocument;
+    const win = doc.defaultView ?? window;
+
+    this.boundOutsideDismissHandler = (event: Event) => {
+      if (!this.activeInfoPopup) return;
+      // Ignorer eventuelle etterdønninger fra selve long-press-trykket som åpnet menyen
+      if (Date.now() - openedAt < 150) return;
+
+      const rawNode = event.target instanceof Node ? event.target : null;
+      const targetEl =
+        rawNode instanceof Element
+          ? rawNode
+          : rawNode?.parentElement ?? null;
+
+      if (targetEl?.closest(`.${RV.INFO_HOVER}, .${RV.INFO_BTN}`)) {
+        return;
+      }
+
+      this.cleanupPopup();
+    };
+
+    win.addEventListener("pointerdown", this.boundOutsideDismissHandler, true);
+    win.addEventListener("touchstart", this.boundOutsideDismissHandler, { capture: true, passive: true });
+    doc.addEventListener("click", this.boundOutsideDismissHandler, true);  
   }
 
   /**

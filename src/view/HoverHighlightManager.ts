@@ -10,6 +10,7 @@ export class HoverHighlightManager {
 
   private hoverBound: boolean = false;
   private activeHoverPath: string | null = null;
+  private activeOriginEl: HTMLElement | null = null;
   private expandedLinkEl: HTMLElement | null = null;
   private hoverNeighborEls: Set<HTMLElement> = new Set();
 
@@ -34,9 +35,19 @@ export class HoverHighlightManager {
     this.hoverBound = true;
 
     // Explicit type-guards assigned on the boundary handler parameters
-    this.containerEl.on("mouseover", ".item", (_e: MouseEvent, target: HTMLElement | null) => {
+    this.containerEl.on("mouseover", ".item", (event: MouseEvent, target: HTMLElement | null) => {
       if (!target) return;
-      
+
+      // Ikke start hover-glød når brukeren trykker/peker på en badge- eller gruppeknapp
+      const rawTarget = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        rawTarget?.closest(
+          ".rv-info-btn, .rv-parent-toggle-btn, .rv-friends-toggle-btn, .rv-plusminus"
+        )
+      ) {
+        return;
+      }
+
       const np: string | null = target.getAttribute("data-note-path");
       if (np !== null && this.activeHoverPath !== np) {
         this.applyHoverHighlight(np);
@@ -72,6 +83,9 @@ export class HoverHighlightManager {
 
     const hoveredItemEl = this.nodeElByPath.get(notePath) ?? null;
     if (hoveredItemEl !== null) {
+      hoveredItemEl.classList.add("is-pressed-origin"); // <-- LYSE OPP SELVENODEN OGSÅ
+      this.activeOriginEl = hoveredItemEl;
+
       const linkEl = hoveredItemEl.querySelector<HTMLElement>(".rv-node-link[data-full-text]");
       if (linkEl !== null) {
         const fullText = linkEl.getAttribute("data-full-text");
@@ -112,6 +126,11 @@ export class HoverHighlightManager {
    */
   public clearHoverHighlight(): void {
     this.activeHoverPath = null;
+
+    if (this.activeOriginEl !== null) {
+      this.activeOriginEl.classList.remove("is-pressed-origin");
+      this.activeOriginEl = null;
+    }
 
     if (this.expandedLinkEl !== null) {
       const truncatedText = this.expandedLinkEl.getAttribute("data-truncated-text");

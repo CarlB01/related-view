@@ -18,9 +18,9 @@
   --rv-loose-relation-line-width: 0.1em;
   --rv-loose-relation-line-stroke-opacity: 30%;
   
-  --rv-glow-scale: 1;
-  --rv-glow-size: 0em;
-  --rv-glow-inset-size: 0em;
+  --rv-glow-scale: 1.04;
+  --rv-glow-size: 0.7em;
+  --rv-glow-inset-size: 0.1em;
   --rv-glow-speed: 0.08s;
   --rv-blur: blur(0.2em);
   --rv-upper-fade: 1em;
@@ -500,7 +500,7 @@
 /* 1. Felles for mobil (touch) og desktop (JS-styrte tilstander) */
 .rv-container {
   :is(.item.is-hover-neighbor, .item.is-pressed-origin) .rv-linkdiv {
-    transform: var(--rv-link-transform);
+    transform: scale(var(--rv-glow-scale));
     z-index: var(--rv-line-hover-z-index);
   }
 

@@ -100,8 +100,10 @@ export class AreaManager {
         } else {
           this.hoverManager.clearHoverHighlight();
         }
-      }
+      },
+      () => this.plugin.settings.drawerExpandDelayMs
     );
+
 
     // contextMenuManager
     this.contextMenuManager = new ContextMenuManager(

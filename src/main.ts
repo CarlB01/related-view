@@ -157,6 +157,25 @@ export default class RelatedViewPlugin extends Plugin {
         }
       })
     );
+
+        // F. FILE & NOTE MENU INTERCEPTOR (Optional via Advanced Settings)
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (!this.settings.showInFileMenu) return;
+        if (!(file instanceof TFile) || file.extension !== "md") return;
+
+        menu.addItem((item) =>
+          item
+            .setTitle("Open in Related Nodes")
+            .setIcon("sparkles")
+            .onClick(async () => {
+              await this.activateGraphView();
+              this.networkGraph?.update(file);
+            })
+        );
+      })
+    );
+
   }
 
   private registerAppLifecycleEvents(): void {

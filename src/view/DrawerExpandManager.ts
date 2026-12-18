@@ -34,7 +34,6 @@ export class DrawerExpandManager {
     this.onRequestRedraw();
   };
 
-  private readonly dwellDelayMs = 2000;
   private readonly collapseDelayMs = 220;
 
   public getPortalSvg(): SVGSVGElement | null {
@@ -54,7 +53,8 @@ export class DrawerExpandManager {
     onRequestRedraw: () => void,
     onLinkClick: (path: string) => void,
     onPlusMinusClick: (btn: HTMLElement) => void,
-    onItemHover: (notePath: string | null) => void
+    onItemHover: (notePath: string | null) => void,
+    private readonly getDwellDelayMs: () => number
   ) {
     this.containerEl = containerEl;
     this.onRequestRedraw = onRequestRedraw;
@@ -91,7 +91,15 @@ export class DrawerExpandManager {
           this.collapse();
         }
 
+        // I setup(), inne i if (!this.isExpanded):
         if (!this.isExpanded) {
+          const delayMs = this.getDwellDelayMs();
+          if (delayMs <= 0) {
+            this.cancelDwellTimer();
+            this.pendingTargetEl = null;
+            return;
+          }
+
           if (this.pendingTargetEl !== hoveredArea) {
             this.cancelDwellTimer();
             this.pendingTargetEl = hoveredArea;
@@ -102,7 +110,7 @@ export class DrawerExpandManager {
               this.dwellTimer = null;
               this.pendingTargetEl = null;
               this.expand(hoveredArea);
-            }, this.dwellDelayMs);
+            }, delayMs);
           }
         }
       } else {

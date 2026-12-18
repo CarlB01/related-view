@@ -24,6 +24,8 @@ export class SettingsManager {
   public friendsCollapsed: boolean = false; 
   public colorful: boolean = true; 
   public maxLabelLength: number = 0; // 0 = disabled (no truncation)
+  public showInFileMenu: boolean = true;
+  public drawerExpandDelayMs: number = 500; // (0 = disabled, f.eks. 500 = 500 ms)
 
   // ==========================================================================
   // Pre-Compiled Hydrated Sets (O(1) lookups target for high-velocity graph loops)

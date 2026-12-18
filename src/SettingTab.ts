@@ -194,6 +194,29 @@ export class SettingTab extends PluginSettingTab {
           }
         ],
       },
+      {
+        type: "group",
+        heading: "Advanced",
+        items: [
+          {
+            name: "Show in note & file menu",
+            desc: "Add an 'Open in Related Nodes' option to the three-dots (⋮) note menu and file explorer context menu.",
+            control: {
+              type: "toggle",
+              key: "showInFileMenu",
+            },
+          },
+          {
+            name: "Drawer auto-expand delay (ms)",
+            desc: "Hover delay in milliseconds before crowded lower/right areas pop out as a drawer (e.g., 500). Set to 0 to disable auto-expand.",
+            control: {
+              type: "number",
+              key: "drawerExpandDelayMs",
+              placeholder: "500",
+            },
+          },
+        ],
+      },
     ];
   }
 
@@ -218,10 +241,12 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "siblingsCollapsed",
       "friendsCollapsed",
       "colorful",
+      "showInFileMenu", 
     ]);
 
     const numberKeys = new Set([
       "maxLabelLength",
+      "drawerExpandDelayMs",
     ]);
 
     if (textKeys.has(key)) {
