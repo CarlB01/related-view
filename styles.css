@@ -357,10 +357,6 @@
     max-width: 100%;
     padding: var(--rv-item-padding-top) var(--rv-item-padding-left);
     overflow: visible;
-
-    /* Hindrer at kort splittes på tvers av kolonner */
-    break-inside: avoid;
-    page-break-inside: avoid;
   }
 
   /* Diskret skille mellom Kolleksjon 1 (hardkodede) og Kolleksjon 2 (løse) */
@@ -387,11 +383,11 @@
   }
 
   /* Kun noder med +/- knapp får ekstra luft under seg */
-  .rv-area.upper .item:has(.rv-parent-toggle-btn) {
+  .rv-area.upper .item.has-parent-toggle {
     margin-bottom: 0.65em;
   }
 
-  .rv-area.upper .rv-columns > .item:has(.rv-parent-toggle-btn):last-child {
+  .rv-area.upper .rv-columns > .item.has-parent-toggle:last-child {
     margin-bottom: 0;
   }
 
@@ -440,11 +436,7 @@
   .item.rv-first-in-group .rv-linkdiv {
     width: fit-content;
     max-width: 100%;
-    break-inside: avoid;
-    break-before: avoid;
   }
-
-
 }
 
 /* =================================================================== */
@@ -623,8 +615,6 @@
     font-weight: 800;
     line-height: 1;
 
-    break-inside: avoid;
-    -webkit-column-break-inside: avoid;
     white-space: nowrap;
 
     color: var(--rv-pill-fg);
@@ -657,10 +647,6 @@
   /* Arv farge fra nodens SCL-tekstfarge hvis den finnes, ellers --text-accent */
   .rv-linkdiv {
     --rv-badge-color: var(--text-accent);
-  }
-
-  .rv-linkdiv:has(.rv-node-link[style*="--scl-color"]) {
-    --rv-badge-color: var(--scl-color);
   }
 
   /* Felles utseende for sirkulære node-knapper (info + parent +/- + friends +/-) */

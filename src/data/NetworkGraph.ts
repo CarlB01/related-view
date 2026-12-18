@@ -4,7 +4,6 @@ import { createRelationFinder, Relation } from "./RelationClassifier.js";
 import { Anchor } from "./Anchor.js";
 import { SettingsManager } from "../SettingsManager.js";
 import RelatedViewPlugin from "../main.js";
-import { SclBridge } from "../scl-bridge.js";
 import { Gate } from "./Gate.js";
 import { StringUtils } from "../utils/StringUtils.js";
 

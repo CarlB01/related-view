@@ -4,8 +4,6 @@ import { Anchor } from "./Anchor.js";
 import { Relation } from "./RelationClassifier.js";
 import { Gate } from "./Gate.js";
 
-const EMPTY_FROZEN_CLASSES: readonly string[] = Object.freeze([]);
-
 export class Node {  
   public readonly file: TFile; // Lagre TFile-referansen for O(1) batch-innsending
   public path: string; // updates if user renames a node 

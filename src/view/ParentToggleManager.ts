@@ -81,10 +81,12 @@ export class ParentToggleManager {
     this.parentNodes = [...parents];
 
     for (const parent of this.parentNodes) {
-      const anchorEl = parent.div?.querySelector<HTMLElement>(`.${RV.LINKDIV}`);
-      if (!anchorEl) continue;
+      const parentItemEl = parent.div;
+      const anchorEl = parentItemEl?.querySelector<HTMLElement>(`.${RV.LINKDIV}`);
+      if (!parentItemEl || !anchorEl) continue;
 
       anchorEl.querySelector(`.${RV.PARENT_TOGGLE_BTN}`)?.remove();
+      parentItemEl.classList.remove("has-parent-toggle"); // <-- RYDD OPP
 
       const matchingSiblings = allRightSiblings.filter((sib) =>
         sib.relations.parents.has(parent)
@@ -106,6 +108,7 @@ export class ParentToggleManager {
 
       this.parentByBtn.set(btn, parent);
       anchorEl.appendChild(btn);
+      parentItemEl.classList.add("has-parent-toggle"); 
     }
   }
 

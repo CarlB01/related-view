@@ -360,14 +360,14 @@ export class DrawerExpandManager {
 
   private cancelDwellTimer(): void {
     if (this.dwellTimer !== null) {
-      clearTimeout(this.dwellTimer);
+      window.clearTimeout(this.dwellTimer);
       this.dwellTimer = null;
     }
   }
 
   private cancelCollapseTimer(): void {
     if (this.collapseTimer !== null) {
-      clearTimeout(this.collapseTimer);
+      window.clearTimeout(this.collapseTimer);
       this.collapseTimer = null;
     }
   }
