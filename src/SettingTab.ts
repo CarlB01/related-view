@@ -169,6 +169,14 @@ export class SettingTab extends PluginSettingTab {
             },
           },
           {
+            name: "Collapse friends as default",
+            desc: "Hide friend nodes in the left quadrant by default and add a +/- toggle button on the center node.",
+            control: {
+              type: "toggle",
+              key: "friendsCollapsed",
+            },
+          },
+          {
             name: "Collapse large node groups as default",
             desc: "Automatically toggle larger grouped clusters into compact expanded button layers.",
             control: {
@@ -208,6 +216,7 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "displayAliases",
       "groupsCollapsed",
       "siblingsCollapsed",
+      "friendsCollapsed",
       "colorful",
     ]);
 

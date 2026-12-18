@@ -42,6 +42,9 @@ export class AreaManager {
   private contextMenuManager: ContextMenuManager;
   private parentToggleManager: ParentToggleManager;
 
+  private isFriendsCollapsed = false;
+  private boundFriendsBlockHandler: ((event: Event) => void) | null = null;
+  private boundFriendsClickHandler: ((event: MouseEvent) => void) | null = null;
 
   private nodeElByPath = new Map<string, HTMLElement>();
   private readonly cornerEpsilon = 6;
@@ -49,7 +52,11 @@ export class AreaManager {
   private readonly groupItemMaxBeforeCollapse = 4;
 
   private isItemHidden(el: HTMLElement): boolean {
-    return el.classList.contains("hidden") || el.classList.contains(RV.PARENT_COLLAPSED);
+    return (
+      el.classList.contains("hidden") ||
+      el.classList.contains(RV.PARENT_COLLAPSED) ||
+      el.classList.contains(RV.FRIENDS_COLLAPSED)
+    );
   }
   
   constructor(graph: NetworkGraph, parentEl: HTMLElement, plugin: RelatedViewPlugin) {
@@ -67,6 +74,8 @@ export class AreaManager {
     });
 
     this.parentToggleManager = new ParentToggleManager(this.containerEl, () => {
+      this.reflowArea(this.left, "left");
+      this.reflowArea(this.lower, "lower");
       this.rebuildRightQuadrant(); 
       this.drawerExpandManager.syncAfterReflow();
       this.requestRedraw();
@@ -124,6 +133,7 @@ export class AreaManager {
     this.hoverManager.setup();
     this.drawerExpandManager.setup();
     this.contextMenuManager.setup();
+    this.setupFriendsToggleListeners();
 
     // resizeObserver
     this.resizeObserver?.disconnect();
@@ -158,6 +168,7 @@ export class AreaManager {
     this.parentToggleManager.teardown();
     this.drawerExpandManager.teardown();
     this.contextMenuManager.teardown();
+    this.teardownFriendsToggleListeners();
   }
 
   public requestRedraw() {
@@ -232,8 +243,15 @@ export class AreaManager {
 
     // 2. Left (Friends)
     const cleanFriends = Array.from(centerNote.relations.friends).filter((n) => n.relation === "friend");
-    this.containerEl.toggleClass("rv-no-left", cleanFriends.length === 0);
+    const hasFriends = cleanFriends.length > 0;
+    this.isFriendsCollapsed = hasFriends && this.plugin.settings.friendsCollapsed;
+
     this.renderQuadrant(this.left, [this.graph.getSortedNotesForQuadrant(cleanFriends, false)], "left");
+
+    if (hasFriends) {
+      this.mountFriendsToggleBtn(centerNote, cleanFriends.length);
+    }
+    this.applyFriendsVisibility(hasFriends);
 
     // 3. Lower (Children + Loose children)
     const allUsedNotes = Array.from(this.graph.noteCache.values()).filter((n) => n.isUsed);
@@ -296,6 +314,7 @@ export class AreaManager {
 
     const collections = [visibleSiblings, visibleLooseSiblings].filter((c) => c.length > 0);
     this.renderQuadrant(this.right, collections, "right");
+    this.updateNoRightClass();
 
     // Pakk kolonnene umiddelbart dersom right allerede er montert i DOM (ved +/- klikk)
     if (this.right.isConnected) {
@@ -577,7 +596,11 @@ export class AreaManager {
     };
 
     const visibleNotes = Array.from(this.graph.noteCache.values()).filter(
-      (n) => n.isUsed && n.assignedArea !== "ignored" && n.div?.isConnected === true
+      (n) =>
+        n.isUsed &&
+        n.assignedArea !== "ignored" &&
+        n.div?.isConnected === true &&
+        !this.isItemHidden(n.div)
     );
 
     for (const n of visibleNotes) {
@@ -724,5 +747,95 @@ export class AreaManager {
     if (circle.style.fill !== color) circle.style.fill = color;
     if (circle.style.stroke !== color) circle.style.stroke = color;
   }
+
+    private setupFriendsToggleListeners(): void {
+    this.teardownFriendsToggleListeners();
+
+    this.boundFriendsBlockHandler = (event: Event) => {
+      const rawTarget = event.target instanceof HTMLElement ? event.target : null;
+      if (!rawTarget) return;
+
+      const btn = rawTarget.closest<HTMLElement>(`.${RV.FRIENDS_TOGGLE_BTN}`);
+      if (!btn || !this.containerEl.contains(btn)) return;
+
+      event.stopPropagation();
+    };
+
+    this.boundFriendsClickHandler = (event: MouseEvent) => {
+      const rawTarget = event.target instanceof HTMLElement ? event.target : null;
+      if (!rawTarget) return;
+
+      const btn = rawTarget.closest<HTMLElement>(`.${RV.FRIENDS_TOGGLE_BTN}`);
+      if (!btn || !this.containerEl.contains(btn)) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      this.isFriendsCollapsed = !this.isFriendsCollapsed;
+      btn.textContent = this.isFriendsCollapsed ? RV.PLUS : RV.MINUS;
+      this.applyFriendsVisibility(true);
+      this.reflowArea(this.left, "left");
+      this.reflowArea(this.lower, "lower");
+      this.reflowArea(this.right, "right");
+      this.requestRedraw();
+    };
+
+    this.containerEl.addEventListener("pointerdown", this.boundFriendsBlockHandler, true);
+    this.containerEl.addEventListener("touchstart", this.boundFriendsBlockHandler, { capture: true, passive: false });
+    this.containerEl.addEventListener("mousedown", this.boundFriendsBlockHandler, true);
+    this.containerEl.addEventListener("click", this.boundFriendsClickHandler, true);
+  }
+
+  private teardownFriendsToggleListeners(): void {
+    if (this.boundFriendsBlockHandler) {
+      this.containerEl.removeEventListener("pointerdown", this.boundFriendsBlockHandler, true);
+      this.containerEl.removeEventListener("touchstart", this.boundFriendsBlockHandler, true);
+      this.containerEl.removeEventListener("mousedown", this.boundFriendsBlockHandler, true);
+      this.boundFriendsBlockHandler = null;
+    }
+    if (this.boundFriendsClickHandler) {
+      this.containerEl.removeEventListener("click", this.boundFriendsClickHandler, true);
+      this.boundFriendsClickHandler = null;
+    }
+  }
+
+  private mountFriendsToggleBtn(centerNote: Node, friendCount: number): void {
+    const anchorEl = centerNote.div?.querySelector<HTMLElement>(`.${RV.LINKDIV}`);
+    if (!anchorEl) return;
+
+    anchorEl.querySelector(`.${RV.FRIENDS_TOGGLE_BTN}`)?.remove();
+
+    const btn = createDiv({
+      cls: RV.FRIENDS_TOGGLE_BTN,
+      text: this.isFriendsCollapsed ? RV.PLUS : RV.MINUS,
+    });
+    btn.setAttribute("aria-label", `Toggle ${friendCount} friend nodes`);
+    btn.setAttribute("title", `${friendCount} friends`);
+
+    anchorEl.appendChild(btn);
+  }
+
+  private applyFriendsVisibility(hasFriends: boolean): void {
+    this.containerEl.toggleClass("rv-no-left", !hasFriends || this.isFriendsCollapsed);
+    if (this.left) {
+      const friendItems = this.left.querySelectorAll<HTMLElement>(`.${RV.ITEM}`);
+      for (const item of friendItems) {
+        item.toggleClass(RV.FRIENDS_COLLAPSED, this.isFriendsCollapsed);
+      }
+    }
+    // Tving WebKit til å oppdatere CSS Anchor Positioning for --rv-center og --rv-upper
+    void this.containerEl.offsetHeight;
+  }
+
+    private updateNoRightClass(): void {
+    const visibleRightItems = this.right
+      ? Array.from(this.right.querySelectorAll<HTMLElement>(`.${RV.ITEM}`)).filter(
+          (el) => !this.isItemHidden(el)
+        ).length
+      : 0;
+
+    this.containerEl.toggleClass("rv-no-right", visibleRightItems === 0);
+  }
+
   // #endregion
 }

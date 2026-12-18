@@ -45,7 +45,9 @@ export const RV = {
   INFO_HOVER: 'rv-info-hover',
   PLUS_MINUS_BTN: 'rv-plusminus',
   PARENT_TOGGLE_BTN: 'rv-parent-toggle-btn',
+  FRIENDS_TOGGLE_BTN: 'rv-friends-toggle-btn',
   PARENT_COLLAPSED: 'is-parent-collapsed',
+  FRIENDS_COLLAPSED: 'is-friends-collapsed',
   MINUS: '−',
   PLUS: '+',
 

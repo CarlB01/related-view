@@ -134,6 +134,18 @@ export class ContextMenuManager {
         })
     );
 
+    // Toggle: Collapse friends
+    menu.addItem((item) =>
+      item
+        .setTitle("Collapse friends as default")
+        .setIcon("users")
+        .setChecked(settings.friendsCollapsed)
+        .onClick(async () => {
+          settings.friendsCollapsed = !settings.friendsCollapsed;
+          await this.applyAndSave();
+        })
+    );
+
     // 2. Toggle: Collapse large node groups
     menu.addItem((item) =>
       item

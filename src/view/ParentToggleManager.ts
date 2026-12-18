@@ -8,6 +8,7 @@ export class ParentToggleManager {
   private onParentsToggled: () => void;
 
   private boundClickHandler: ((event: MouseEvent) => void) | null = null;
+  private boundBlockHandler: ((event: Event) => void) | null = null; // <-- NYTT FELT
   private parentByBtn = new WeakMap<HTMLElement, Node>();
   private expandedParentPaths = new Set<string>();
   private parentNodes: Node[] = [];
@@ -19,6 +20,17 @@ export class ParentToggleManager {
 
   public setup(): void {
     this.teardown();
+
+    // Stopp pointerdown / touchstart / mousedown slik at Obsidian aldri åpner lenken på iOS
+    this.boundBlockHandler = (event: Event) => {
+      const rawTarget = event.target instanceof HTMLElement ? event.target : null;
+      if (!rawTarget) return;
+
+      const btn = rawTarget.closest<HTMLElement>(`.${RV.PARENT_TOGGLE_BTN}`);
+      if (!btn || !this.containerEl.contains(btn)) return;
+
+      event.stopPropagation();
+    };
 
     this.boundClickHandler = (event: MouseEvent) => {
       const rawTarget = event.target instanceof HTMLElement ? event.target : null;
@@ -32,10 +44,19 @@ export class ParentToggleManager {
       this.onParentBtnClicked(btn);
     };
 
+    this.containerEl.addEventListener("pointerdown", this.boundBlockHandler, true);
+    this.containerEl.addEventListener("touchstart", this.boundBlockHandler, { capture: true, passive: false });
+    this.containerEl.addEventListener("mousedown", this.boundBlockHandler, true);
     this.containerEl.addEventListener("click", this.boundClickHandler, true);
   }
 
   public teardown(): void {
+    if (this.boundBlockHandler) {
+      this.containerEl.removeEventListener("pointerdown", this.boundBlockHandler, true);
+      this.containerEl.removeEventListener("touchstart", this.boundBlockHandler, true);
+      this.containerEl.removeEventListener("mousedown", this.boundBlockHandler, true);
+      this.boundBlockHandler = null;
+    }
     if (this.boundClickHandler) {
       this.containerEl.removeEventListener("click", this.boundClickHandler, true);
       this.boundClickHandler = null;
