@@ -143,12 +143,19 @@ friends: [[Design System]]
 
 ---
 
-## 🔒 Privacy & Dual-Layer Exclusion
+## 🔒 Privacy, Security & Vault Access
 
-Related Nodes operates **100% locally in memory** on your device. No note titles, metadata, or file paths are ever transmitted externally.
+### Why does this plugin trigger a "Vault Enumeration" notice?
+During automated community plugin checks, Obsidian flags plugins that access vault file lists (`vault.getFiles` / `vault.getMarkdownFiles` / `metadataCache.resolvedLinks`). **Related Nodes** requires read-only access to vault file paths and cached links solely to resolve connections, backlinks, and aliases around your active note in real time.
 
-1. **Layer 1 — Obsidian Core Exclusions (`metadataCache.isTargetIgnored`):** Files matching Obsidian's global *Excluded files* setting are skipped before graph indexing begins and never enter memory.
-2. **Layer 2 — Custom Blacklist Filters (`ignoreTags` / `ignoreNameFragments`):** Notes matching your custom blacklist rules are hidden from the graph quadrants and stored locally so you can inspect why they were filtered via the center node's `i` panel.
+* **Zero Persistence of Vault Paths:** File paths and note metadata are held **exclusively in volatile RAM** while the view is open. Nothing from your vault structure or note contents is ever written to disk (`data.json` stores only your plugin settings).
+* **100% Local & Offline:** The plugin makes **zero network requests**—no telemetry, analytics, or external endpoints exist anywhere in the codebase.
+
+### Dual-Layer Exclusion Architecture
+To protect sensitive notes, **Related Nodes** enforces two distinct filtering layers:
+
+1. **Layer 1 — Obsidian Core Exclusions (`metadataCache.isTargetIgnored`):** Files matching Obsidian's global *Excluded files* setting are intercepted before graph indexing begins and never enter memory.
+2. **Layer 2 — Custom Blacklist Filters (`ignoreTags` / `ignoreNameFragments`):** Notes matching your custom blacklist rules are hidden from the graph quadrants and stored locally in memory so you can inspect why they were filtered via the center node's `i` panel.
 
 ---
 

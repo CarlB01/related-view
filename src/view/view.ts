@@ -261,7 +261,7 @@ export class RelatedView extends ItemView implements HoverParent {
 
   private setupMobileSafeguards(): void {
     if (!Platform.isMobile || !this.areaManager?.containerEl) return;
-    const leftSplit = this.areaManager.containerEl.closest('.mod-left-split') as HTMLElement | null;
+    const leftSplit = this.areaManager.containerEl.closest<HTMLElement>(".mod-left-split");
     if (leftSplit) {
       this.registerDomEvent(leftSplit, 'transitionend', (e: TransitionEvent) => {
         if ((e.propertyName === 'transform' || e.propertyName === 'width') && this.areaManager) {

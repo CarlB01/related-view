@@ -227,9 +227,9 @@ export class AreaManager {
     const fragment = createFragment();
 
     this.center = fragment.createDiv({ cls: RV.AREA_CENTER });
+    this.upper = fragment.createDiv({ cls: RV.AREA_TOP });
     this.left = fragment.createDiv({ cls: RV.AREA_LEFT });
     this.right = fragment.createDiv({ cls: RV.AREA_RIGHT });
-    this.upper = fragment.createDiv({ cls: RV.AREA_TOP });
     this.lower = fragment.createDiv({ cls: RV.AREA_BOTTOM });
     this.backContainerSVG = fragment.createSvg("svg", { cls: RV.SVG_LAYER });
 
@@ -569,7 +569,7 @@ export class AreaManager {
     const portalOffset: { x: number; y: number } = { x: 0, y: 0 };
 
     const isAreaExpanded = (area: Node["assignedArea"]): boolean => {
-      return (area === "lower" || area === "right") && expandedAreas.has(area as ExpandableAreaName);
+      return (area === "lower" || area === "right") && expandedAreas.has(area);
     };
 
     const resolveRenderTarget = (

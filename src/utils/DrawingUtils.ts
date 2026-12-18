@@ -141,8 +141,16 @@ export class DrawingUtils {
       if (pathEl.style.stroke !== strokeColor) {
         pathEl.style.stroke = strokeColor;
       }
-    } else if (pathEl.style.stroke) {
-      pathEl.style.removeProperty("stroke");
+      if (pathEl.style.color !== strokeColor) {
+        pathEl.style.color = strokeColor;
+      }
+    } else {
+      if (pathEl.style.stroke) {
+        pathEl.style.removeProperty("stroke");
+      }
+      if (pathEl.style.color) {
+        pathEl.style.removeProperty("color");
+      }
     }
   }
 
