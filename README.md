@@ -146,7 +146,7 @@ friends: [[Design System]]
 ## 🔒 Privacy, Security & Vault Access
 
 ### Why does this plugin trigger a "Vault Enumeration" notice?
-During automated community plugin checks, Obsidian flags plugins that access vault file lists (`vault.getFiles` / `vault.getMarkdownFiles` / `metadataCache.resolvedLinks`). **Related Nodes** requires read-only access to vault file paths and cached links solely to resolve connections, backlinks, and aliases around your active note in real time.
+During automated community plugin checks, Obsidian flags plugins that call `vault.getMarkdownFiles()`. **Related Nodes** uses `vault.getMarkdownFiles()` strictly as a read-only fallback resolver to locate target notes by basename or YAML `aliases` when a direct link path isn't specified, alongside `metadataCache.resolvedLinks` to map relationships around your active note in real time.
 
 * **Zero Persistence of Vault Paths:** File paths and note metadata are held **exclusively in volatile RAM** while the view is open. Nothing from your vault structure or note contents is ever written to disk (`data.json` stores only your plugin settings).
 * **100% Local & Offline:** The plugin makes **zero network requests**—no telemetry, analytics, or external endpoints exist anywhere in the codebase.
