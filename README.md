@@ -18,8 +18,6 @@ A fast, organic, bidirectional graph view designed to live right inside your Obs
 The built-in Obsidian graph is often too minimal to read at a glance, while full-screen node canvases take over your workspace and demand too much screen space. **Related Nodes** bridges that gap: an intuitive, spatial neighborhood view that stays out of your way until you need it—and expands smoothly when you want to explore deeper.
 
 <img src="images/overview-organic-layout.gif" alt="Related Nodes organic sidebar layout and horizontal scrolling" style="max-width: 100%; width: 600px; height: auto; border-radius: 8px;">
-<!-- 💡 ILLUSTRATION IDEA 1 (overview-organic-layout.gif):
-Show the plugin in the left or right sidebar as you click through 2–3 different notes. Highlight how the 4 quadrants (Parents, Friends, Siblings, Children) rearrange organically, with smooth horizontal scrolling and colored connection lines. -->
 
 ---
 
@@ -35,8 +33,6 @@ Show the plugin in the left or right sidebar as you click through 2–3 differen
 * **Pop-Out Area Drawers:** (Mac/PC) When your *Children* (bottom) or *Siblings* (right) areas contain many notes inside a narrow sidebar, hovering or tapping to expand pops the section out into a floating, glass-blurred drawer—bringing all connection lines cleanly along with it without covering your other notes.
 
 <img src="images/drawer-expand-demo.gif" alt="Expanding the lower and right quadrants into floating drawers" style="max-width: 100%; width: 600px; height: auto; border-radius: 8px;">
-<!-- 💡 ILLUSTRATION IDEA 2 (drawer-expand-demo.gif):
-Show a crowded note in a narrow sidebar where the lower or right area expands out over the main editor pane like a drawer, revealing all columns and glowing connection lines. -->
 
 ### 🎛️ Granular Collapse & Focus Controls
 * **Collapse Parent Siblings (`+` / `−`):** Every parent node with sibling notes gets a circular `+` / `−` badge so you can hide or reveal each parent's branch individually—or collapse them all by default in Settings.
