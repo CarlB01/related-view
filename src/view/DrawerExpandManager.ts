@@ -2,6 +2,7 @@
 
 import { Platform } from "obsidian";
 import { RV } from "../utils/constants.js";
+import { LayoutFlowMode } from "../SettingsManager.js";
 
 export type ExpandableAreaName = "lower" | "right";
 
@@ -54,7 +55,8 @@ export class DrawerExpandManager {
     onLinkClick: (path: string) => void,
     onPlusMinusClick: (btn: HTMLElement) => void,
     onItemHover: (notePath: string | null) => void,
-    private readonly getDwellDelayMs: () => number
+    private readonly getDwellDelayMs: () => number,
+    private readonly getFlowMode: () => LayoutFlowMode
   ) {
     this.containerEl = containerEl;
     this.onRequestRedraw = onRequestRedraw;
@@ -168,6 +170,8 @@ export class DrawerExpandManager {
   }
 
   private canExpand(areaEl: HTMLElement): boolean {
+    if (this.getFlowMode() === "vertical") return false;
+
     const leftDrawer = this.containerEl.closest<HTMLElement>(".mod-left-split, .workspace-drawer.mod-left");
     if (!leftDrawer) return false;
 

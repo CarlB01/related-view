@@ -78,7 +78,7 @@
 }
 
 /* =================================================================== */
-/* 2. ANCHOR LAYOUT, AREAS & SCROLL ENGINES                            */
+/* 2. AREAS & SCROLL ENGINES                                           */
 /* =================================================================== */
 
 /* --- FELLES FOR BÅDE HOVEDVISNING OG PORTAL --- */
@@ -120,169 +120,55 @@
   position: relative;
   width: 100%;
   height: 100%;
-  padding: 1.5em 0.5em 0.75em 0.5em;
   background-color: transparent;
   overflow: hidden;
   box-sizing: border-box;
-  
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 
   .rv-area {
     position: absolute;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: fit-content;
+    overflow: visible;
   }
 
-  /* All outer areas are linked to center area */
-  :is(.rv-area.upper, .rv-area.lower, .rv-area.left, .rv-area.right) {
-    position-anchor: --rv-center;
-  }
-
-  /* Felles horisontal scroll & fade-maske for UPPER, LOWER og RIGHT */
-  :is(.rv-area.upper, .rv-area.lower, .rv-area.left, .rv-area.right) {
-    --fade-left: 8px;
-    --fade-right: 8px;
-    --mask-gradient: linear-gradient(
-      to right,
-      transparent 0px,
-      black var(--fade-left),
-      black calc(100% - var(--fade-right)),
-      transparent 100%
-    );
-
-    overflow: auto;
+  /* Kun skru på scroll og fade-maske når solveren faktisk rapporterer overflow */
+  .rv-area.has-scroll-x {
+    overflow-x: auto;
+    justify-content: flex-start;
     touch-action: pan-x;
     -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: var(--mask-gradient);
-    mask-image: var(--mask-gradient);
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0px,
+      black 10px,
+      black calc(100% - 10px),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0px,
+      black 10px,
+      black calc(100% - 10px),
+      transparent 100%
+    );
   }
 
-  /* Felles midtstilling som bytter til venstrejustering ved scroll */
-  :is(.rv-area.upper, .rv-area.lower) {
-    justify-content: safe center;
-
-    &.is-scrolling {
-      justify-content: flex-start;
-    }
+  .rv-area.has-scroll-y {
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
   }
 
-  /* --- 0. CENTER (ANKERET) --- */
-  .rv-area.center {
-    anchor-name: --rv-center;
-    top: var(--rv-center-top, 43%);
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: fit-content;
-    max-width: 45%;
-    padding: 0 1.4em;
-  }
-
-  &.rv-no-left:not(.rv-no-right) .rv-area.center {
-    left: 22%;
-    transform: translate(0, -50%);
-  }
-
-  &.rv-no-right:not(.rv-no-left) .rv-area.center {
-    left: auto;
-    right: 22%;
-    transform: translate(0, -50%);
-  }
-
-  /* --- 1. UPPER (Hektet på toppen av center) --- */
-  .rv-area.upper {
-    anchor-name: --rv-upper;
-    --fade-left: var(--rv-upper-fade);
-    --fade-right: var(--rv-upper-fade);
-    
-    bottom: calc(anchor(top) + 1.5em);
-    left: anchor(center);
-    transform: translateX(-50%);
-    width: fit-content;
-    max-width: 92%;
-    max-height: calc(anchor(top) - 2em);
-    padding: 0.1em 0.1em 0.8em 0.1em; 
+  .rv-area.upper,
+  .rv-area.left {
     align-items: flex-end;
   }
 
-  &.rv-no-left .rv-area.upper {
-    left: anchor(left);
-    transform: translate(-25%);
-    max-width: calc(100% - anchor(left) - 1em);
-  }
-
-    &.rv-no-left:not(.rv-no-right) .rv-area.upper {
-    left: anchor(left);
-    transform: translate(-25%);
-    max-width: calc(100% - anchor(left) - 1em);
-  }
-
-  &.rv-no-right:not(.rv-no-left) .rv-area.upper {
-    left: auto;
-    right: anchor(right);
-    transform: translate(25%);
-    max-width: calc(anchor(right) - 1em);
-  }
-
-  /* --- 3. LEFT (Speilet av RIGHT) --- */
-  .rv-area.left {
-    anchor-name: --rv-left;
-    
-    left: var(--rv-edge-gap);
-    right: calc(
-      max(
-        anchor(--rv-center left, 0),
-        anchor(--rv-upper left, var(--rv-upper-fade))
-      ) + clamp(0.3em, 1%, 10em)
-    );
-    top: 0.5em;
-    bottom: calc(anchor(bottom) - 1.1em);
-    padding: 0.4em 0.6em 0.6em 0.4em;
-    align-items: safe flex-end;
-    justify-content: safe flex-end;
-    overflow: auto;
-    touch-action: pan-x pan-y;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  /* --- 2. LOWER --- */
-  .rv-area.lower {
-    top: calc(
-      max(anchor(--rv-center bottom), anchor(--rv-left bottom)) + 1.5em
-    );
-    inset-inline: var(--rv-edge-gap);
-    max-height: calc(100% - anchor(bottom) - 2em);
-  }
-
-  /* When left is empty: adjust lower by number of columns */
-  &.rv-no-left .rv-area.lower.is-single-col {
-    left: anchor(center);
-    right: auto;
-    transform: translateX(-50%);
-    width: fit-content;
-  }
-
-  &.rv-no-left .rv-area.lower:not(.is-single-col) {
-    justify-content: flex-start;
-  }
-
-  /* --- 4. RIGHT --- */
-  .rv-area.right {
-    --fade-left: 18px;
-    --fade-right: 12px;
-    
-    left: calc(
-      max(
-        anchor(--rv-center right, 0px),
-        anchor(--rv-upper right, 0px)
-      ) + clamp(0.3em, 1%, 10em)
-    );
-    right: var(--rv-edge-gap);
-    bottom: anchor(bottom);
-    max-height: calc(anchor(bottom) - 1.5em);
-    justify-content: flex-start;
-  }
-
-  /* --- VISIBILITY HELPERS --- */
   .is-hidden,
   svg.is-hidden {
     display: none;

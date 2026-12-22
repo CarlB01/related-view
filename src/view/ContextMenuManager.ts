@@ -170,6 +170,22 @@ export class ContextMenuManager {
         })
     );
 
+    // 4. Toggle: Layout flow mode (Horizontal vs Vertical)
+    menu.addItem((item) =>
+      item
+        .setTitle(
+          settings.layoutFlowMode === "vertical"
+            ? "Layout: Vertical (Full-height columns)"
+            : "Layout: Horizontal (Drawer expand)"
+        )
+        .setIcon(settings.layoutFlowMode === "vertical" ? "columns-3" : "move-horizontal")
+        .onClick(async () => {
+          settings.layoutFlowMode =
+            settings.layoutFlowMode === "vertical" ? "horizontal" : "vertical";
+          await this.applyAndSave();
+        })
+    );
+
     menu.addSeparator();
 
     // 4. Hurtigvalg for maks tekstlengde

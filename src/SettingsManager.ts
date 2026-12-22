@@ -1,5 +1,7 @@
 import { StringUtils } from "./utils/StringUtils";
 
+export type LayoutFlowMode = "horizontal" | "vertical";
+
 /**
  * Configuration and Settings State Manager for Related View Graph Notes Network.
  * Handles migration mapping, runtime parsing, and ultra-low-latency Set dehydration.
@@ -26,6 +28,7 @@ export class SettingsManager {
   public maxLabelLength: number = 0; // 0 = disabled (no truncation)
   public showInFileMenu: boolean = true;
   public drawerExpandDelayMs: number = 500; // (0 = disabled, f.eks. 500 = 500 ms)
+  public layoutFlowMode: LayoutFlowMode = "horizontal";
 
   // ==========================================================================
   // Pre-Compiled Hydrated Sets (O(1) lookups target for high-velocity graph loops)
@@ -49,6 +52,8 @@ export class SettingsManager {
    * Strips out carriage returns and enforces lowercase normalization where applicable.
    */
   public prepare() {
+    this.layoutFlowMode = this.layoutFlowMode === "vertical" ? "vertical" : "horizontal";
+    
     // Utility pipeline parsing string configurations into optimized structural arrays
     const parseStr = (str: string): string[] => {
       if (!str) return [];
@@ -67,6 +72,8 @@ export class SettingsManager {
     this.optFriendTags      = new Set(parseStr(this.friendTags).map(t => t.toLowerCase().normalize('NFC')));
     this.optIgnoreFragments = new Set(parseStr(this.ignoreNameFragments).map(f => f.toLowerCase().normalize('NFC')));
     this.optIgnoreTags      = new Set(parseStr(this.ignoreTags).map(t => t.toLowerCase().normalize('NFC')));
+
+
   }
 
   public prepareForSave() {

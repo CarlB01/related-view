@@ -191,7 +191,19 @@ export class SettingTab extends PluginSettingTab {
               type: "toggle",
               key: "colorful",
             },
-          }
+          },
+          {
+            name: "Layout flow mode",
+            desc: "Horizontal scrolls sideways with hover drawer expand on desktop. Vertical gives right siblings a full-height column alongside children when space allows.",
+            control: {
+              type: "dropdown",
+              key: "layoutFlowMode",
+              options: {
+                horizontal: "Horizontal (Drawer expand)",
+                vertical: "Vertical (Full-height columns)",
+              },
+            },
+          },
         ],
       },
       {
@@ -249,7 +261,9 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "drawerExpandDelayMs",
     ]);
 
-    if (textKeys.has(key)) {
+    if (key === "layoutFlowMode") {
+      settings.layoutFlowMode = value === "vertical" ? "vertical" : "horizontal";
+    } else if (textKeys.has(key)) {
       const str = typeof value === "string" ? value : "";
       (settings as Record<string, unknown>)[key] = StringUtils.sortItems(str);
     } else if (toggleKeys.has(key)) {
@@ -265,7 +279,7 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
     await this.plugin.saveData(settings);
 
     // Immediate for toggles, debounced for text typing.
-    if (toggleKeys.has(key)) {
+    if (toggleKeys.has(key) || key === "layoutFlowMode") {
       await this.refreshAllRelatedViews();
     } else {
       this.debouncedRefresh();

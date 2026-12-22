@@ -14,6 +14,7 @@ import { Gate } from "../data/Gate.js";
 import { DrawerExpandManager, ExpandableAreaName } from "./DrawerExpandManager.js";
 import { ContextMenuManager } from "./ContextMenuManager.js";
 import { ParentToggleManager } from "./ParentToggleManager.js";
+import { AreaKey, GraphLayoutSolver } from "./GraphLayoutSolver.js";
 
 type QuadrantName = "center" | "upper" | "left" | "lower" | "right";
 
@@ -25,6 +26,15 @@ export class AreaManager {
   right!: HTMLElement;
   upper!: HTMLElement;
   lower!: HTMLElement;
+
+private layoutSolver = new GraphLayoutSolver();
+private itemsByArea: Record<AreaKey, HTMLElement[]> = {
+  center: [],
+  upper: [],
+  left: [],
+  right: [],
+  lower: [],
+};
 
   private graph: NetworkGraph;
   private plugin: RelatedViewPlugin;
@@ -65,18 +75,14 @@ export class AreaManager {
     this.plugin = plugin;
 
     this.toggleManager = new GroupToggleManager(this.containerEl, () => {
-      this.reflowArea(this.upper, "upper");
-      this.reflowArea(this.left, "left");
-      this.reflowArea(this.lower, "lower");
-      this.reflowArea(this.right, "right");
+      this.applySolvedLayout();
       this.drawerExpandManager.syncAfterReflow();
       this.requestRedraw();
     });
 
     this.parentToggleManager = new ParentToggleManager(this.containerEl, () => {
-      this.reflowArea(this.left, "left");
-      this.reflowArea(this.lower, "lower");
-      this.rebuildRightQuadrant(); 
+      this.rebuildRightItems();
+      this.applySolvedLayout();
       this.drawerExpandManager.syncAfterReflow();
       this.requestRedraw();
     });
@@ -101,7 +107,8 @@ export class AreaManager {
           this.hoverManager.clearHoverHighlight();
         }
       },
-      () => this.plugin.settings.drawerExpandDelayMs
+      () => this.plugin.settings.drawerExpandDelayMs,
+      () => this.plugin.settings.layoutFlowMode
     );
 
 
@@ -138,18 +145,35 @@ export class AreaManager {
     this.setupFriendsToggleListeners();
 
     // resizeObserver
+    let lastW = 0;
+    let lastH = 0;
+
     this.resizeObserver?.disconnect();
     this.resizeObserver = new ResizeObserver(([entry]) => {
       if (!entry || entry.contentRect.width === 0 || entry.contentRect.height === 0) return;
       if (!this.graph?.centerNote) return;
 
+      const newW = Math.round(entry.contentRect.width);
+      const newH = Math.round(entry.contentRect.height);
+
       if (!this.center?.isConnected) {
+        lastW = newW;
+        lastH = newH;
         this.renderGraph();
-      } else {
-        this.requestRedraw();
+        return;
       }
+
+      if (newW !== lastW || newH !== lastH) {
+        lastW = newW;
+        lastH = newH;
+        this.drawerExpandManager.collapse();
+        this.applySolvedLayout();
+      }
+
+      this.requestRedraw();
     });
     this.resizeObserver.observe(this.containerEl);
+
 
     this.plugin.registerDomEvent(
       this.containerEl,
@@ -214,10 +238,9 @@ export class AreaManager {
   // #endregion
 
   // #region GRAPH RENDER & LAYOUT ENGINE
-  private executeRenderGraph(): void {  
+  private executeRenderGraph(): void {
     const centerNote = this.graph.centerNote;
     if (!centerNote || !this.containerEl?.isConnected) return;
-
     if (this.containerEl.clientWidth === 0 || this.containerEl.clientHeight === 0) return;
 
     this.drawerExpandManager.collapse();
@@ -225,7 +248,6 @@ export class AreaManager {
     this.containerEl.className = `view-content ${RV.CONTAINER}`;
 
     const fragment = createFragment();
-
     this.center = fragment.createDiv({ cls: RV.AREA_CENTER });
     this.upper = fragment.createDiv({ cls: RV.AREA_TOP });
     this.left = fragment.createDiv({ cls: RV.AREA_LEFT });
@@ -233,55 +255,117 @@ export class AreaManager {
     this.lower = fragment.createDiv({ cls: RV.AREA_BOTTOM });
     this.backContainerSVG = fragment.createSvg("svg", { cls: RV.SVG_LAYER });
 
-    // 0. Center
-    this.renderQuadrant(this.center, [[centerNote]], "center");
+    // 1. Bygg items for alle områder (uten å fordele i kolonner ennå)
+    this.itemsByArea.center = this.buildAreaItems(this.center, [[centerNote]], 1);
     this.popupManager.renderInfoBtnForCenterNode(this.graph);
     if (centerNote.div) this.nodeElByPath.set(centerNote.path, centerNote.div);
 
-    // 1. Upper (Parents)
     const cleanParents = Array.from(centerNote.relations.parents).filter((n) => n.relation === "parent");
     this.containerEl.toggleClass("rv-no-upper", cleanParents.length === 0);
-    this.renderQuadrant(this.upper, [this.graph.getSortedNotesForQuadrant(cleanParents, false)], "upper");
+    const sortedParents = this.graph.getSortedNotesForQuadrant(cleanParents, false);
+    this.itemsByArea.upper = this.buildAreaItems(this.upper, [sortedParents], sortedParents.length);
 
-    // 2. Left (Friends)
     const cleanFriends = Array.from(centerNote.relations.friends).filter((n) => n.relation === "friend");
     const hasFriends = cleanFriends.length > 0;
     this.isFriendsCollapsed = hasFriends && this.plugin.settings.friendsCollapsed;
+    const sortedFriends = this.graph.getSortedNotesForQuadrant(cleanFriends, false);
+    this.itemsByArea.left = this.buildAreaItems(this.left, [sortedFriends], sortedFriends.length);
 
-    this.renderQuadrant(this.left, [this.graph.getSortedNotesForQuadrant(cleanFriends, false)], "left");
-
-    if (hasFriends) {
-      this.mountFriendsToggleBtn(centerNote, cleanFriends.length);
-    }
+    if (hasFriends) this.mountFriendsToggleBtn(centerNote, cleanFriends.length);
     this.applyFriendsVisibility(hasFriends);
 
-    // 3. Lower (Children + Loose children)
     const allUsedNotes = Array.from(this.graph.noteCache.values()).filter((n) => n.isUsed);
     const children = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter((n) => n.relation === "child"), false);
     const looseChildren = this.graph.getSortedNotesForQuadrant(allUsedNotes.filter((n) => n.relation === "undefined"), false);
-    this.renderQuadrant(this.lower, [children, looseChildren].filter((c) => c.length > 0), "lower");
+    const lowerCols = [children, looseChildren].filter((c) => c.length > 0);
+    this.itemsByArea.lower = this.buildAreaItems(this.lower, lowerCols, children.length + looseChildren.length);
 
-    // 4. Right (Foreldre -> Filtrer harde/løse søsken -> Grupper)
     const rawSiblings = allUsedNotes.filter((n) => n.relation === "sibling");
     const rawLooseSiblings = allUsedNotes.filter((n) => n.relation === "undefined-sibling");
-
     this.parentToggleManager.syncParentButtons(
       cleanParents,
       [...rawSiblings, ...rawLooseSiblings],
       this.plugin.settings.siblingsCollapsed,
       true
     );
+    this.rebuildRightItems();
 
-    this.rebuildRightQuadrant();
-
-    // Monter hele grafen i DOM før høydebasert kolonnepakking og linjetegning
+    // 2. Monter i DOM og kjør hele geometri-løseren i én operasjon
     this.containerEl.appendChild(fragment);
-
-    // Nå har center sin faktiske posisjon i DOM-en – oppdater kolonnepakkene:
-    this.reflowArea(this.lower, "lower");
-    this.reflowArea(this.right, "right");
-
+    this.applySolvedLayout();
     this.drawAllGraphLines();
+  }
+
+  private rebuildRightItems(): void {
+    const allUsedNotes = Array.from(this.graph.noteCache.values()).filter((n) => n.isUsed);
+    const rawSiblings = allUsedNotes.filter((n) => n.relation === "sibling");
+    const rawLooseSiblings = allUsedNotes.filter((n) => n.relation === "undefined-sibling");
+
+    for (const n of [...rawSiblings, ...rawLooseSiblings]) {
+      this.nodeElByPath.delete(n.path);
+    }
+
+    const visibleSiblings = this.parentToggleManager.filterVisibleSiblings(
+      this.graph.getSortedNotesForQuadrant(rawSiblings, true)
+    );
+    const visibleLooseSiblings = this.parentToggleManager.filterVisibleSiblings(
+      this.graph.getSortedNotesForQuadrant(rawLooseSiblings, true)
+    );
+
+    const collections = [visibleSiblings, visibleLooseSiblings].filter((c) => c.length > 0);
+    const totalCount = visibleSiblings.length + visibleLooseSiblings.length;
+    this.itemsByArea.right = this.buildAreaItems(this.right, collections, totalCount);
+  }
+
+  public applySolvedLayout(): void {
+    const W = this.containerEl.clientWidth;
+    const H = this.containerEl.clientHeight;
+    if (W === 0 || H === 0) return;
+
+    const areaMap: Record<AreaKey, HTMLElement> = {
+      center: this.center,
+      upper: this.upper,
+      left: this.left,
+      right: this.right,
+      lower: this.lower,
+    };
+
+    const areaKeys: AreaKey[] = ["center", "upper", "left", "right", "lower"];
+
+    for (const key of areaKeys) {
+      const areaEl = areaMap[key];
+      areaEl.style.removeProperty("max-width");
+      areaEl.style.removeProperty("max-height");
+      areaEl.empty();
+      const tempCol = areaEl.createDiv({ cls: RV.COLUMNS });
+      for (const item of this.itemsByArea[key]) {
+        tempCol.appendChild(item);
+      }
+    }
+
+    // Kjør solveren
+    const solution = this.layoutSolver.solve(W, H, this.itemsByArea, (el) => this.isItemHidden(el), this.plugin.settings.layoutFlowMode);
+
+    // Påfør ferdige kolonner og (left, top, maxWidth, maxHeight) på hvert område
+    for (const key of Object.keys(areaMap) as AreaKey[]) {
+      const areaEl = areaMap[key];
+      const res = solution.areas[key];
+      areaEl.empty();
+
+      for (const colItems of res.columns) {
+        const colDiv = areaEl.createDiv({ cls: RV.COLUMNS });
+        for (const item of colItems) {
+          colDiv.appendChild(item);
+        }
+      }
+
+      areaEl.style.left = `${res.left}px`;
+      areaEl.style.top = `${res.top}px`;
+      areaEl.style.maxWidth = `${res.maxWidth}px`;
+      areaEl.style.maxHeight = `${res.maxHeight}px`;
+      areaEl.toggleClass("has-scroll-x", res.needsScrollX);
+      areaEl.toggleClass("has-scroll-y", res.needsScrollY);
+    }
   }
 
   private renderQuadrant(area: HTMLElement, collections: Node[][], areaName: QuadrantName) {
@@ -776,9 +860,7 @@ export class AreaManager {
       this.isFriendsCollapsed = !this.isFriendsCollapsed;
       btn.textContent = this.isFriendsCollapsed ? RV.PLUS : RV.MINUS;
       this.applyFriendsVisibility(true);
-      this.reflowArea(this.left, "left");
-      this.reflowArea(this.lower, "lower");
-      this.reflowArea(this.right, "right");
+      this.applySolvedLayout();
       this.requestRedraw();
     };
 
@@ -819,17 +901,12 @@ export class AreaManager {
 
   private applyFriendsVisibility(hasFriends: boolean): void {
     this.containerEl.toggleClass("rv-no-left", !hasFriends || this.isFriendsCollapsed);
-    if (this.left) {
-      const friendItems = this.left.querySelectorAll<HTMLElement>(`.${RV.ITEM}`);
-      for (const item of friendItems) {
-        item.toggleClass(RV.FRIENDS_COLLAPSED, this.isFriendsCollapsed);
-      }
+    for (const item of this.itemsByArea.left) {
+      item.toggleClass(RV.FRIENDS_COLLAPSED, this.isFriendsCollapsed);
     }
-    // Tving WebKit til å oppdatere CSS Anchor Positioning for --rv-center og --rv-upper
-    void this.containerEl.offsetHeight;
   }
 
-    private updateNoRightClass(): void {
+  private updateNoRightClass(): void {
     const visibleRightItems = this.right
       ? Array.from(this.right.querySelectorAll<HTMLElement>(`.${RV.ITEM}`)).filter(
           (el) => !this.isItemHidden(el)
