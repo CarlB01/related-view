@@ -204,17 +204,18 @@ export class DisplayControlsManager {
         })
       );
 
-    // 6. Toggle: Collapse groups as default
+     // 6. Toggle: Collapse groups as default
     new Setting(body)
       .setName("Collapse groups")
       .addToggle((toggle) =>
         toggle.setValue(settings.groupsCollapsed).onChange(async (val) => {
           settings.groupsCollapsed = val;
+          groupCountSetting.settingEl.toggleClass("is-hidden", !val);
           await this.applyAndSave();
         })
       );
 
-    // 7. Live slider: Antall synlige noder når gruppe er kollapset (0 = kun kategori-tagger)
+    // 7. Live slider: Antall synlige noder når gruppe er kollapset (kun synlig når Collapse groups er aktiv)
     const formatGroupCountDesc = (val: number): string => {
       if (val === 0) return "0 (Tags only)";
       if (val >= 10) return "All";
@@ -226,6 +227,7 @@ export class DisplayControlsManager {
       .setDesc(formatGroupCountDesc(settings.groupVisibleCount));
 
     groupCountSetting.settingEl.addClass("rv-controls-slider-item");
+    groupCountSetting.settingEl.toggleClass("is-hidden", !settings.groupsCollapsed);
 
     groupCountSetting.addSlider((slider) =>
       slider
