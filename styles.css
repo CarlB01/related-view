@@ -619,6 +619,7 @@
     border-radius: 999px;
     font-size: calc(var(--rv-font-size) * 0.85);
     cursor: default;
+    pointer-events: none;
   }
 
   :is(.rv-info-btn, .rv-parent-toggle-btn, .rv-friends-toggle-btn):hover {

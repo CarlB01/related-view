@@ -155,7 +155,6 @@ export class ParentToggleManager {
       if (showCounts && count.length > 0) {
         btn.textContent = count;
         btn.addClass("is-count-badge");
-        btn.style.pointerEvents = "none"; // Ikke la brukeren klikke på +/- når right uansett er skjult
       } else {
         btn.textContent = isExpanded ? RV.MINUS : RV.PLUS;
         btn.removeClass("is-count-badge");

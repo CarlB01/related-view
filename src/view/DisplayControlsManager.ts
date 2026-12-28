@@ -156,7 +156,6 @@ export class DisplayControlsManager {
       slider
         .setLimits(0, 60, 5)
         .setValue(settings.maxLabelLength)
-        .setDynamicTooltip()
         .onChange(async (val) => {
           settings.maxLabelLength = val;
           lengthSetting.setDesc(formatLengthDesc(val));
@@ -233,7 +232,6 @@ export class DisplayControlsManager {
       slider
         .setLimits(0, 10, 1)
         .setValue(settings.groupVisibleCount)
-        .setDynamicTooltip()
         .onChange(async (val) => {
           settings.groupVisibleCount = val;
           groupCountSetting.setDesc(formatGroupCountDesc(val));
