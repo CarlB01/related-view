@@ -185,6 +185,15 @@ export class SettingTab extends PluginSettingTab {
             },
           },
           {
+            name: "Visible items when group is collapsed",
+            desc: "Number of nodes shown per tag group when collapsed (0 = category tags only, 10 = show all).",
+            control: {
+              type: "number",
+              key: "groupVisibleCount",
+              placeholder: "1",
+            },
+          },
+          {
             name: "Colorful links",
             desc: "When enabled, line and receiving gate color follow the gate node color.",
             control: {
@@ -259,6 +268,7 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
     const numberKeys = new Set([
       "maxLabelLength",
       "drawerExpandDelayMs",
+      "groupVisibleCount",
     ]);
 
     if (key === "layoutFlowMode") {
@@ -270,7 +280,9 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       (settings as Record<string, unknown>)[key] = Boolean(value);
     } else if (numberKeys.has(key)) {
       const parsed = typeof value === "number" ? value : Number.parseInt(String(value ?? "0"), 10);
-      (settings as Record<string, unknown>)[key] = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+      const clamped = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+      (settings as Record<string, unknown>)[key] =
+        key === "groupVisibleCount" ? Math.min(10, clamped) : clamped;
     } else {
       (settings as Record<string, unknown>)[key] = value;
     }

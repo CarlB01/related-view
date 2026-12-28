@@ -1,11 +1,16 @@
 import { Node } from "../data/Node.js";
 import { RV } from "../utils/constants.js";
 
+interface GroupState {
+  notes: Node[];
+  visibleCount: number;
+}
+
 export class GroupToggleManager {
   private containerEl: HTMLElement;
   private boundClickHandler: ((event: MouseEvent) => void) | null = null;
   private onRequestRedraw: () => void;
-  private groupNotesByBtn = new WeakMap<HTMLElement, Node[]>();
+  private groupStateByBtn = new WeakMap<HTMLElement, GroupState>();
 
   constructor(containerEl: HTMLElement, onRequestRedraw: () => void) {
     this.containerEl = containerEl;
@@ -39,7 +44,8 @@ export class GroupToggleManager {
   public buildPlusMinusBtn(
     firstNoteDiv: HTMLElement,
     group: { tag: string; notes: Node[] },
-    startsClosed: boolean
+    startsClosed: boolean,
+    visibleCount: number
   ): HTMLElement {
     const count = group.notes.length.toString();
     const cleanTagName = group.tag === "untagged" ? "other" : group.tag.replace(/^#/, "");
@@ -63,21 +69,23 @@ export class GroupToggleManager {
       }
     }
 
-    // Lagre direkte kobling til gruppens noder
-    this.groupNotesByBtn.set(button, group.notes);
+    this.groupStateByBtn.set(button, {
+      notes: group.notes,
+      visibleCount,
+    });
 
     return button;
   }
 
   public onPlusMinusBtnClicked(target: HTMLElement): void {
-    const notes = this.groupNotesByBtn.get(target);
-    if (!notes) return;
+    const state = this.groupStateByBtn.get(target);
+    if (!state) return;
 
-    const items = notes
+    const items = state.notes
       .map((n) => n.div)
       .filter((div): div is HTMLElement => div !== null);
 
-    if (items.length <= 1) return;
+    if (items.length === 0) return;
 
     const isExpanding = (target.textContent ?? "").includes(RV.PLUS);
     const count = items.length.toString();
@@ -88,9 +96,25 @@ export class GroupToggleManager {
       const item = items[i];
       if (!item) continue;
 
-      item.toggleClass("is-group-expanded", isExpanding);
-      if (i > 0) {
-        item.toggleClass("hidden", !isExpanding);
+      if (isExpanding) {
+        item.addClass("is-group-expanded");
+        item.removeClass("hidden");
+        item.removeClass("is-group-header-only");
+      } else {
+        item.removeClass("is-group-expanded");
+        if (state.visibleCount === 0) {
+          // 0 items: beholder første .item i DOM for å bære kategori-pillen, men skjuler dens .rv-linkdiv
+          if (i === 0) {
+            item.removeClass("hidden");
+            item.addClass("is-group-header-only");
+          } else {
+            item.addClass("hidden");
+            item.removeClass("is-group-header-only");
+          }
+        } else {
+          item.removeClass("is-group-header-only");
+          item.toggleClass("hidden", i >= state.visibleCount);
+        }
       }
     }
 

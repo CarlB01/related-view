@@ -65,10 +65,6 @@ export class ParentToggleManager {
     this.parentNodes = [];
   }
 
-  /**
-   * 1. Monterer +/- knapper på foreldrenodene og setter standardtilstand (kollapset/utvidet).
-   * Ved klikk på +/- beholdes eksisterende expandedParentPaths.
-   */
   public syncParentButtons(
     parents: readonly Node[],
     allRightSiblings: readonly Node[],
@@ -86,7 +82,7 @@ export class ParentToggleManager {
       if (!parentItemEl || !anchorEl) continue;
 
       anchorEl.querySelector(`.${RV.PARENT_TOGGLE_BTN}`)?.remove();
-      parentItemEl.classList.remove("has-parent-toggle"); // <-- RYDD OPP
+      parentItemEl.classList.remove("has-parent-toggle");
 
       const matchingSiblings = allRightSiblings.filter((sib) =>
         sib.relations.parents.has(parent)
@@ -105,10 +101,12 @@ export class ParentToggleManager {
       });
       btn.setAttribute("aria-label", `Toggle ${matchingSiblings.length} sibling nodes`);
       btn.setAttribute("title", `${matchingSiblings.length} siblings`);
+      btn.setAttribute("data-sibling-count", String(matchingSiblings.length));
+      btn.setAttribute("data-expanded", String(isExpanded));
 
       this.parentByBtn.set(btn, parent);
       anchorEl.appendChild(btn);
-      parentItemEl.classList.add("has-parent-toggle"); 
+      parentItemEl.classList.add("has-parent-toggle");
     }
   }
 
@@ -144,6 +142,25 @@ export class ParentToggleManager {
       btn.textContent = RV.PLUS;
     }
 
+    btn.setAttribute("data-expanded", String(willExpand));
     this.onParentsToggled();
+  }
+
+  public setCompactCountMode(showCounts: boolean): void {
+    const btns = this.containerEl.querySelectorAll<HTMLElement>(`.${RV.PARENT_TOGGLE_BTN}`);
+    for (const btn of btns) {
+      const count = btn.getAttribute("data-sibling-count") ?? "";
+      const isExpanded = btn.getAttribute("data-expanded") === "true";
+
+      if (showCounts && count.length > 0) {
+        btn.textContent = count;
+        btn.addClass("is-count-badge");
+        btn.style.pointerEvents = "none"; // Ikke la brukeren klikke på +/- når right uansett er skjult
+      } else {
+        btn.textContent = isExpanded ? RV.MINUS : RV.PLUS;
+        btn.removeClass("is-count-badge");
+        btn.style.removeProperty("pointer-events");
+      }
+    }
   }
 }

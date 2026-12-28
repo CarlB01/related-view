@@ -56,7 +56,14 @@ export class DrawerExpandManager {
     onPlusMinusClick: (btn: HTMLElement) => void,
     onItemHover: (notePath: string | null) => void,
     private readonly getDwellDelayMs: () => number,
-    private readonly getFlowMode: () => LayoutFlowMode
+    private readonly getFlowMode: () => LayoutFlowMode,
+    private readonly onPortalExpand?: (
+      areaEl: HTMLElement,
+      areaName: ExpandableAreaName,
+      maxPortalW: number,
+      maxPortalH: number
+    ) => void,
+    private readonly onPortalCollapse?: () => void
   ) {
     this.containerEl = containerEl;
     this.onRequestRedraw = onRequestRedraw;
@@ -175,7 +182,10 @@ export class DrawerExpandManager {
     const leftDrawer = this.containerEl.closest<HTMLElement>(".mod-left-split, .workspace-drawer.mod-left");
     if (!leftDrawer) return false;
 
-    return areaEl.scrollWidth > areaEl.clientWidth + 2;
+    const isPeekStripe = areaEl.classList.contains("is-right-peek");
+    const hasOverflowX = areaEl.scrollWidth > areaEl.clientWidth + 2;
+    const hasOverflowY = areaEl.scrollHeight > areaEl.clientHeight + 2;
+    return isPeekStripe || hasOverflowX || hasOverflowY;
   }
 
   private expand(areaEl: HTMLElement): void {
@@ -185,15 +195,32 @@ export class DrawerExpandManager {
     const parent = areaEl.parentElement;
     if (!parent) return;
 
-    // 1. Mål eksakt posisjon, scroll og kolonnebredde før flytting
-    const rect = areaEl.getBoundingClientRect();
-    const savedScrollLeft = areaEl.scrollLeft;
+        // 1. Mål eksakt posisjon på den FØRSTE kolonnen (.rv-columns) slik at den står på 0px hopp!
     const firstCol = areaEl.querySelector<HTMLElement>(`.${RV.COLUMNS}`);
+    const rect = areaEl.getBoundingClientRect();
+    const anchorRect = firstCol ? firstCol.getBoundingClientRect() : rect;
+    const portalLeft = Math.max(rect.left, anchorRect.left); // <-- HER!
+    const savedScrollLeft = areaEl.scrollLeft;
+    const savedScrollTop = areaEl.scrollTop;
     const colWidth = firstCol?.getBoundingClientRect().width ?? 0;
-    const computedGap = getComputedStyle(areaEl).columnGap;
+    const computedColStyle = firstCol ? getComputedStyle(firstCol) : null;
+    const exactPaddingLeft = computedColStyle?.paddingLeft ?? "";
+    const exactPaddingRight = computedColStyle?.paddingRight ?? "";
+
+    if (exactPaddingLeft && exactPaddingRight) {
+      areaEl.style.setProperty("--rv-portal-col-pad-l", exactPaddingLeft);
+      areaEl.style.setProperty("--rv-portal-col-pad-r", exactPaddingRight);
+    }
+    const colsRow = areaEl.querySelector<HTMLElement>(".rv-pyramid-cols-row");
+    const computedGap = colsRow ? getComputedStyle(colsRow).columnGap : "";
 
     if (colWidth > 0) {
+      // Bruk eksakt desimaltall (ikke Math.round!) så tekstbrytingen aldri endrer seg
       areaEl.style.setProperty("--rv-locked-col-width", `${colWidth}px`);
+    }
+    if (exactPaddingLeft && exactPaddingRight) {
+      areaEl.style.setProperty("--rv-portal-col-pad-l", exactPaddingLeft);
+      areaEl.style.setProperty("--rv-portal-col-pad-r", exactPaddingRight);
     }
 
     if (computedGap && computedGap !== "normal") {
@@ -219,24 +246,23 @@ export class DrawerExpandManager {
     const heightRatio = areaName === "lower" ? (isNoUpper ? 0.78 : 0.44) : 0.48;
     const maxAvailableH = Math.max(Math.ceil(rect.height), Math.floor(containerH * heightRatio));
 
-    // 4a. Bakgrunnslag bakerst (z-index 98)
+    // 4a. Bakgrunnslag bakerst
     const backdrop = document.body.createDiv({ cls: `${RV.CONTAINER} rv-drawer-portal-backdrop` });
-    backdrop.style.top = `${rect.top}px`;
-    backdrop.style.left = `${rect.left}px`;
+    backdrop.style.top = `${anchorRect.top}px`;
+    backdrop.style.left = `${portalLeft}px`; // <-- HER!
     backdrop.style.maxHeight = `${maxAvailableH}px`;
     this.portalBackdropEl = backdrop;
 
-    // 4b. SVG-lerret i midten (z-index 99) -> foran bakgrunnen, men BAK nodene
+    // 4b. SVG-lerret i midten
     const svgHost = document.body.createDiv({ cls: `${RV.CONTAINER} rv-portal-svg-host` });
-    
     const portalSvg = svgHost.createSvg("svg", { cls: RV.SVG_LAYER });
     this.portalSvgHostEl = svgHost;
     this.portalSvgEl = portalSvg;
 
-    // 4c. Gjennomsiktig node-portal øverst (z-index 100)
+    // 4c. Gjennomsiktig node-portal øverst
     const portal = document.body.createDiv({ cls: `${RV.CONTAINER} rv-drawer-portal` });
-    portal.style.top = `${rect.top}px`;
-    portal.style.left = `${rect.left}px`;
+    portal.style.top = `${anchorRect.top}px`;
+    portal.style.left = `${portalLeft}px`; // <-- HER!
     portal.style.maxHeight = `${maxAvailableH}px`;
 
     portal.addEventListener("mouseover", (event: MouseEvent) => {
@@ -295,30 +321,44 @@ export class DrawerExpandManager {
     areaEl.addClass(RV.DRAWER_EXPANDED);
 
     portal.appendChild(areaEl);
+    const maxPortalW = Math.min(Math.floor(window.innerWidth * 0.85), 960);
+
+    this.onPortalExpand?.(areaEl, areaName, maxPortalW, maxAvailableH)
     areaEl.addEventListener("scroll", this.boundPortalScroll, { passive: true });
     areaEl.scrollLeft = savedScrollLeft;
+    areaEl.scrollTop = savedScrollTop; 
     this.portalEl = portal;
-
+    
     const pRect = portal.getBoundingClientRect();
     backdrop.style.width = `${pRect.width}px`;
     backdrop.style.height = `${pRect.height}px`;
-
+    
     this.isExpanded = true;
     this.onRequestRedraw();
   }
 
   public syncAfterReflow(): void {
-    if (!this.isExpanded || !this.activeAreaEl || !this.placeholderEl) return;
+    if (!this.isExpanded || !this.activeAreaEl || !this.placeholderEl || !this.activeAreaName) return;
 
-    const newHeight = this.activeAreaEl.getBoundingClientRect().height;
-    if (newHeight > 0) {
-      this.placeholderEl.style.height = `${newHeight}px`;
+    // 1. Hvis området nå har kollapset og får god plass i original-størrelsen uten scroll, lukk hele portalen!
+    const holderRect = this.placeholderEl.getBoundingClientRect();
+    const contentHeight = this.activeAreaEl.scrollHeight;
+    if (holderRect.height > 0 && contentHeight <= holderRect.height + 2) {
+      this.collapse();
+      return;
     }
 
-    if (this.portalEl && this.portalBackdropEl) {
-      const holderRect = this.placeholderEl.getBoundingClientRect();
+    // 2. Hvis portalen fortsatt trengs (f.eks. fordi en gruppe ble UTVIDET), re-beregn kolonner og bakgrunn
+    const maxPortalW = Math.min(Math.floor(window.innerWidth * 0.85), 960);
+    const maxPortalH = parseFloat(this.activeAreaEl.style.maxHeight) || Math.floor(window.innerHeight * 0.5);
+    this.onPortalExpand?.(this.activeAreaEl, this.activeAreaName, maxPortalW, maxPortalH);
+
+    if (this.portalEl && this.portalBackdropEl && holderRect.width > 0) {
       this.portalEl.style.top = `${holderRect.top}px`;
+      this.portalEl.style.left = `${holderRect.left}px`;
       this.portalBackdropEl.style.top = `${holderRect.top}px`;
+      this.portalBackdropEl.style.left = `${holderRect.left}px`;
+
       const pRect = this.portalEl.getBoundingClientRect();
       this.portalBackdropEl.style.width = `${pRect.width}px`;
       this.portalBackdropEl.style.height = `${pRect.height}px`;
@@ -337,6 +377,8 @@ export class DrawerExpandManager {
     areaEl.style.removeProperty("max-height");
     areaEl.style.removeProperty("min-width");
     areaEl.style.removeProperty("--rv-locked-col-width");
+    areaEl.style.removeProperty("--rv-portal-col-pad-l");
+    areaEl.style.removeProperty("--rv-portal-col-pad-r");
 
     if (this.originalParent) {
       this.originalParent.insertBefore(areaEl, this.originalNextSibling);
@@ -358,7 +400,7 @@ export class DrawerExpandManager {
     this.originalParent = null;
     this.originalNextSibling = null;
     this.isExpanded = false;
-
+    this.onPortalCollapse?.();
     this.onRequestRedraw();
   }
 

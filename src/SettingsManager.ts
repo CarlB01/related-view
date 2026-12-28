@@ -22,6 +22,7 @@ export class SettingsManager {
   public ignoreNameFragments: string = '';
   public displayAliases: boolean = false;
   public groupsCollapsed: boolean = false;
+  public groupVisibleCount: number = 1; // 0 = kun kategori-tagger, 1..9 = antall synlige noder ved kollaps, 10 = vis alle
   public siblingsCollapsed: boolean = false;
   public friendsCollapsed: boolean = false; 
   public colorful: boolean = true; 
@@ -29,6 +30,7 @@ export class SettingsManager {
   public showInFileMenu: boolean = true;
   public drawerExpandDelayMs: number = 500; // (0 = disabled, f.eks. 500 = 500 ms)
   public layoutFlowMode: LayoutFlowMode = "horizontal";
+
 
   // ==========================================================================
   // Pre-Compiled Hydrated Sets (O(1) lookups target for high-velocity graph loops)
@@ -54,7 +56,12 @@ export class SettingsManager {
   public prepare() {
     this.layoutFlowMode = this.layoutFlowMode === "vertical" ? "vertical" : "horizontal";
     
-    // Utility pipeline parsing string configurations into optimized structural arrays
+    const rawVisible = Number(this.groupVisibleCount);
+    this.groupVisibleCount = Number.isFinite(rawVisible)
+      ? Math.max(0, Math.min(10, Math.floor(rawVisible)))
+      : 1;
+
+      // Utility pipeline parsing string configurations into optimized structural arrays
     const parseStr = (str: string): string[] => {
       if (!str) return [];
       const cleanStr = str.replace(/[\r\n]+/g, ""); // Purges structural newline characters entirely
@@ -72,7 +79,6 @@ export class SettingsManager {
     this.optFriendTags      = new Set(parseStr(this.friendTags).map(t => t.toLowerCase().normalize('NFC')));
     this.optIgnoreFragments = new Set(parseStr(this.ignoreNameFragments).map(f => f.toLowerCase().normalize('NFC')));
     this.optIgnoreTags      = new Set(parseStr(this.ignoreTags).map(t => t.toLowerCase().normalize('NFC')));
-
 
   }
 

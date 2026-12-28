@@ -14,7 +14,8 @@ import { Gate } from "../data/Gate.js";
 import { DrawerExpandManager, ExpandableAreaName } from "./DrawerExpandManager.js";
 import { ContextMenuManager } from "./ContextMenuManager.js";
 import { ParentToggleManager } from "./ParentToggleManager.js";
-import { AreaKey, GraphLayoutSolver } from "./GraphLayoutSolver.js";
+import { AreaKey, SlotGridSolver } from "./SlotGridSolver.js";
+import { DisplayControlsManager } from "./DisplayControlsManager.js";
 
 type QuadrantName = "center" | "upper" | "left" | "lower" | "right";
 
@@ -27,7 +28,7 @@ export class AreaManager {
   upper!: HTMLElement;
   lower!: HTMLElement;
 
-private layoutSolver = new GraphLayoutSolver();
+private regionSolver = new SlotGridSolver();
 private itemsByArea: Record<AreaKey, HTMLElement[]> = {
   center: [],
   upper: [],
@@ -51,6 +52,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
   private drawerExpandManager: DrawerExpandManager;
   private contextMenuManager: ContextMenuManager;
   private parentToggleManager: ParentToggleManager;
+  private displayControlsManager: DisplayControlsManager;
 
   private isFriendsCollapsed = false;
   private boundFriendsBlockHandler: ((event: Event) => void) | null = null;
@@ -58,8 +60,6 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
 
   private nodeElByPath = new Map<string, HTMLElement>();
   private readonly cornerEpsilon = 6;
-  private readonly areaItemMaxBeforeCollapse = 20;
-  private readonly groupItemMaxBeforeCollapse = 4;
 
   private isItemHidden(el: HTMLElement): boolean {
     return (
@@ -75,12 +75,14 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.plugin = plugin;
 
     this.toggleManager = new GroupToggleManager(this.containerEl, () => {
+      this.drawerExpandManager.collapse();
       this.applySolvedLayout();
       this.drawerExpandManager.syncAfterReflow();
       this.requestRedraw();
     });
 
     this.parentToggleManager = new ParentToggleManager(this.containerEl, () => {
+      this.drawerExpandManager.collapse();
       this.rebuildRightItems();
       this.applySolvedLayout();
       this.drawerExpandManager.syncAfterReflow();
@@ -108,27 +110,40 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
         }
       },
       () => this.plugin.settings.drawerExpandDelayMs,
-      () => this.plugin.settings.layoutFlowMode
+      () => this.plugin.settings.layoutFlowMode,
+            (areaEl, areaName, maxPortalW, maxPortalH) => {
+        this.expandAreaIntoPortalColumns(areaEl, areaName, maxPortalW, maxPortalH);
+      },
+      () => {
+        this.applySolvedLayout();
+      }
     );
 
+    const handleLiveSettingsChanged = () => {
+      this.graph.noteCache.clear();
+      const activeFile = this.plugin.app.workspace.getActiveFile();
+      if (activeFile) {
+        const leafView = this.plugin.app.workspace.getLeavesOfType(RV.VIEW_TYPE)[0]?.view;
+        if (leafView && "onFileChange" in leafView && typeof leafView.onFileChange === "function") {
+          (leafView as { onFileChange(file: typeof activeFile): void }).onFileChange(activeFile);
+        }
+      }
+      this.renderGraph();
+    };
 
-    // contextMenuManager
+    this.displayControlsManager = new DisplayControlsManager(
+      this.containerEl,
+      this.plugin,
+      handleLiveSettingsChanged
+    );
+
     this.contextMenuManager = new ContextMenuManager(
       this.containerEl,
       this.plugin,
-      () => {
-        this.graph.noteCache.clear();
-        const activeFile = this.plugin.app.workspace.getActiveFile();
-        if (activeFile) {
-          // Samme fulle oppdatering som i SettingTab når displayAliases / groupsCollapsed endres
-          const leafView = this.plugin.app.workspace.getLeavesOfType(RV.VIEW_TYPE)[0]?.view;
-          if (leafView && "onFileChange" in leafView && typeof leafView.onFileChange === "function") {
-            (leafView as { onFileChange(file: typeof activeFile): void }).onFileChange(activeFile);
-          }
-        }
-        this.renderGraph();
-      }
+      handleLiveSettingsChanged,
+      () => this.displayControlsManager.open()
     );
+
 
     this.debouncedRender = debounce(this.executeRenderGraph.bind(this), 40, true);
   }
@@ -142,6 +157,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.hoverManager.setup();
     this.drawerExpandManager.setup();
     this.contextMenuManager.setup();
+    this.displayControlsManager.setup();
     this.setupFriendsToggleListeners();
 
     // resizeObserver
@@ -194,6 +210,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.parentToggleManager.teardown();
     this.drawerExpandManager.teardown();
     this.contextMenuManager.teardown();
+    this.displayControlsManager.teardown();
     this.teardownFriendsToggleListeners();
   }
 
@@ -294,6 +311,8 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.containerEl.appendChild(fragment);
     this.applySolvedLayout();
     this.drawAllGraphLines();
+
+    this.displayControlsManager.syncAfterRender()
   }
 
   private rebuildRightItems(): void {
@@ -332,86 +351,182 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
 
     const areaKeys: AreaKey[] = ["center", "upper", "left", "right", "lower"];
 
+    for (const item of this.itemsByArea.upper) {
+      item.style.removeProperty("position");
+      item.style.removeProperty("width");
+      item.style.removeProperty("max-width");
+      item.style.removeProperty("left");
+      item.style.removeProperty("top");
+      item.style.removeProperty("pointer-events");
+    }
+
     for (const key of areaKeys) {
       const areaEl = areaMap[key];
+      areaEl.removeClass("is-hidden");
+      areaEl.style.removeProperty("left");
+      areaEl.style.removeProperty("top");
+      areaEl.style.removeProperty("width");
+      areaEl.style.removeProperty("height");
+      areaEl.style.removeProperty("--rv-locked-col-width");
       areaEl.style.removeProperty("max-width");
       areaEl.style.removeProperty("max-height");
+      areaEl.style.removeProperty("inset");
       areaEl.empty();
-      const tempCol = areaEl.createDiv({ cls: RV.COLUMNS });
-      for (const item of this.itemsByArea[key]) {
-        tempCol.appendChild(item);
+
+      if (key === "center") {
+        // Mål center direkte i .rv-area.center (uten .rv-columns som krymper den til 4.5em!)
+        for (const item of this.itemsByArea.center) {
+          areaEl.appendChild(item);
+        }
+      } else {
+        const tempCol = areaEl.createDiv({ cls: RV.COLUMNS });
+        for (const item of this.itemsByArea[key]) {
+          tempCol.appendChild(item);
+        }
       }
     }
 
-    // Kjør solveren
-    const solution = this.layoutSolver.solve(W, H, this.itemsByArea, (el) => this.isItemHidden(el), this.plugin.settings.layoutFlowMode);
+    const res = this.regionSolver.solve(
+      W,
+      H,
+      this.itemsByArea,
+      (el) => this.isItemHidden(el),
+      this.plugin.settings.layoutFlowMode
+    );
 
-    // Påfør ferdige kolonner og (left, top, maxWidth, maxHeight) på hvert område
-    for (const key of Object.keys(areaMap) as AreaKey[]) {
+    // 1. Center
+    this.center.empty();
+    this.center.style.left = `${res.center.left}px`;
+    this.center.style.top = `${res.center.top}px`;
+    this.center.appendChild(res.center.el);
+
+    // 2. Alle fire region-bokser (upper, left, right, lower)
+    const boxKeys: Array<"upper" | "left" | "right" | "lower"> = ["upper", "left", "right", "lower"];
+    for (const key of boxKeys) {
       const areaEl = areaMap[key];
-      const res = solution.areas[key];
+      const box = res.boxes[key];
       areaEl.empty();
 
-      for (const colItems of res.columns) {
-        const colDiv = areaEl.createDiv({ cls: RV.COLUMNS });
+      if (key === "right") {
+        this.parentToggleManager.setCompactCountMode(box.isDeferredToPopup);
+      }
+
+      if (box.isDeferredToPopup || box.width === 0) {
+        areaEl.addClass("is-hidden");
+        continue;
+      }
+
+      areaEl.removeClass("is-hidden");
+      areaEl.style.left = `${box.left}px`;
+      areaEl.style.top = `${box.top}px`;
+      areaEl.style.width = `${box.width}px`;
+      if (box.colMaxWidth > 0) {
+        areaEl.style.setProperty("--rv-locked-col-width", `${box.colMaxWidth}px`);
+      }
+
+      const colsRow = areaEl.createDiv({ cls: "rv-pyramid-cols-row" });
+      for (const colItems of box.columns) {
+        const colDiv = colsRow.createDiv({ cls: RV.COLUMNS });
         for (const item of colItems) {
           colDiv.appendChild(item);
         }
       }
 
-      areaEl.style.left = `${res.left}px`;
-      areaEl.style.top = `${res.top}px`;
-      areaEl.style.maxWidth = `${res.maxWidth}px`;
-      areaEl.style.maxHeight = `${res.maxHeight}px`;
-      areaEl.toggleClass("has-scroll-x", res.needsScrollX);
-      areaEl.toggleClass("has-scroll-y", res.needsScrollY);
+      // Mål den FAKTISKE høyden etter at kolonnene har fått sin nye bredde (og eventuell ny tekstbryting)!
+      const renderedH = Math.ceil(colsRow.getBoundingClientRect().height) + (key === "upper" ? 16 : 8);
+
+      const maxRoom = Math.max(box.height, box.maxAllowedHeight);
+      const finalH = Math.min(maxRoom, Math.max(32, renderedH));
+
+      areaEl.style.height = `${finalH}px`;
+      areaEl.toggleClass("has-scroll-x", box.needsScrollX);
+      areaEl.toggleClass("has-scroll-y", !box.needsScrollX && renderedH > maxRoom + 2);
     }
   }
 
-  private renderQuadrant(area: HTMLElement, collections: Node[][], areaName: QuadrantName) {
-    area.empty(); 
-    const totalNoteCount = collections.reduce((sum, col) => sum + col.length, 0);
-    if (totalNoteCount === 0) return;
+  private expandAreaIntoPortalColumns(
+    areaEl: HTMLElement,
+    areaName: "lower" | "right",
+    maxPortalW: number,
+    maxPortalH: number
+  ): void {
+    const items = this.itemsByArea[areaName];
+    const visibleItems = items.filter((el) => !this.isItemHidden(el));
+    if (visibleItems.length === 0) return;
 
-    const areaFragment = createFragment();
-    const items = this.buildAreaItems(area, collections, totalNoteCount);
-    this.distributeItemsIntoColumns(areaFragment, area, items, areaName);
+    // 1. Mål den EKSISTE kolonnebredden som areaEl allerede har i grafen, slik at ingenting hopper!
+    const existingCol = areaEl.querySelector<HTMLElement>(`.${RV.COLUMNS}`);
+    const measuredColW = existingCol?.getBoundingClientRect().width ?? 0;
+    const colW = measuredColW > 20 ? measuredColW : 110;
+    const colGap = parseFloat(getComputedStyle(areaEl).columnGap) || 4;
 
-    area.appendChild(areaFragment);
-  }
+    const currentColsCount = Math.max(1, areaEl.querySelectorAll(`.${RV.COLUMNS}`).length);
+    const maxCols = Math.max(currentColsCount, Math.floor((maxPortalW + colGap) / (colW + colGap)));
 
-    private rebuildRightQuadrant(): void {
-    if (!this.right) return;
+    // 2. Finn hvor mange kolonner som trengs for å vise alle items uten vertikal scroll
+    const totalEstH = visibleItems.reduce((sum, el) => sum + (Math.ceil(el.getBoundingClientRect().height) || 26), 0);
+    const neededCols = Math.max(currentColsCount, Math.ceil(totalEstH / Math.max(80, maxPortalH - 12)));
+    const targetCols = Math.min(maxCols, neededCols);
 
-    const allUsedNotes = Array.from(this.graph.noteCache.values()).filter((n) => n.isUsed);
-    const rawSiblings = allUsedNotes.filter((n) => n.relation === "sibling");
-    const rawLooseSiblings = allUsedNotes.filter((n) => n.relation === "undefined-sibling");
-
-    for (const n of [...rawSiblings, ...rawLooseSiblings]) {
-      this.nodeElByPath.delete(n.path);
+    if (targetCols <= currentColsCount) {
+      areaEl.style.removeProperty("left");
+      areaEl.style.removeProperty("top");
+      areaEl.style.removeProperty("width");
+      areaEl.style.removeProperty("height");
+      areaEl.style.setProperty("--rv-locked-col-width", `${colW}px`);
+      return;
     }
 
-    const visibleSiblings = this.parentToggleManager.filterVisibleSiblings(
-      this.graph.getSortedNotesForQuadrant(rawSiblings, true)
-    );
-    const visibleLooseSiblings = this.parentToggleManager.filterVisibleSiblings(
-      this.graph.getSortedNotesForQuadrant(rawLooseSiblings, true)
-    );
+    // 3. Fyll kolonne 1 først til maxPortalH, deretter kolonne 2, 3... slik at de første nodene står på NØYAKTIG samme sted!
+    const buckets: HTMLElement[][] = Array.from({ length: targetCols }, () => []);
+    const maxColH = Math.max(80, maxPortalH - 12);
+    let curCol = 0;
+    let curH = 0;
 
-    const collections = [visibleSiblings, visibleLooseSiblings].filter((c) => c.length > 0);
-    this.renderQuadrant(this.right, collections, "right");
-    this.updateNoRightClass();
+    for (const item of items) {
+      if (item.classList.contains("hidden")) {
+        buckets[curCol]!.push(item);
+        continue;
+      }
+      if (this.isItemHidden(item)) {
+        buckets[curCol]!.push(item);
+        continue;
+      }
 
-    // Pakk kolonnene umiddelbart dersom right allerede er montert i DOM (ved +/- klikk)
-    if (this.right.isConnected) {
-      this.reflowArea(this.right, "right");
+      const itemH = Math.ceil(item.getBoundingClientRect().height) || 26;
+      if (curH > 0 && curH + itemH > maxColH && curCol < targetCols - 1) {
+        curCol++;
+        curH = 0;
+      }
+      buckets[curCol]!.push(item);
+      curH += itemH;
+    }
+
+    // Fjern tomme kolonner på slutten
+    const nonEmptyBuckets = buckets.filter((b) => b.length > 0);
+
+    areaEl.empty();
+    areaEl.style.removeProperty("left");
+    areaEl.style.removeProperty("top");
+    areaEl.style.removeProperty("width");
+    areaEl.style.removeProperty("height");
+    areaEl.style.setProperty("--rv-locked-col-width", `${colW}px`);
+
+    const colsRow = areaEl.createDiv({ cls: "rv-pyramid-cols-row" });
+    for (const colItems of nonEmptyBuckets) {
+      const colDiv = colsRow.createDiv({ cls: RV.COLUMNS });
+      for (const item of colItems) {
+        colDiv.appendChild(item);
+      }
     }
   }
 
-  private buildAreaItems(area: HTMLElement, collections: Node[][], totalNoteCount: number): HTMLElement[] {
+  private buildAreaItems(area: HTMLElement, collections: Node[][], _totalNoteCount: number): HTMLElement[] {
     const items: HTMLElement[] = [];
     const isCenter = area === this.center;
     const maxLabelLength = this.plugin.settings.maxLabelLength;
+    const visibleCount = this.plugin.settings.groupVisibleCount;
+    const startsClosed = this.plugin.settings.groupsCollapsed && visibleCount < 10;
 
     collections.forEach((collection, collectionIdx) => {
       if (collection.length === 0) return;
@@ -420,7 +535,9 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
       let isFirstInCollection = true;
 
       for (const group of groupedData) {
-        const isCollapsible = group.notes.length > this.groupItemMaxBeforeCollapse && totalNoteCount > this.areaItemMaxBeforeCollapse;
+        // Alle grupper utenfor center får kategori-pille
+        const hasCategoryPill = !isCenter && group.notes.length > 0;
+        const isCollapsedAtStart = hasCategoryPill && startsClosed && group.notes.length > visibleCount;
 
         group.notes.forEach((node, index) => {
           const noteEl = NodeRenderer.renderNodeElement(node, area, isCenter, this.plugin.sclBridge, maxLabelLength);
@@ -430,9 +547,17 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
             isFirstInCollection = false;
           }
 
-          if (isCollapsible) {
-            if (this.plugin.settings.groupsCollapsed) {
-              if (index > 0) noteEl.addClass("hidden");
+          if (hasCategoryPill) {
+            if (isCollapsedAtStart) {
+              if (visibleCount === 0) {
+                if (index === 0) {
+                  noteEl.addClass("is-group-header-only");
+                } else {
+                  noteEl.addClass("hidden");
+                }
+              } else if (index >= visibleCount) {
+                noteEl.addClass("hidden");
+              }
             } else {
               noteEl.addClass("is-group-expanded");
             }
@@ -445,7 +570,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
           items.push(noteEl);
         });
 
-        if (isCollapsible) {
+        if (hasCategoryPill) {
           const firstDiv = group.notes[0]?.div;
           if (firstDiv) {
             firstDiv.addClass(RV.FIRST_IN_GROUP);
@@ -453,7 +578,8 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
               this.toggleManager.buildPlusMinusBtn(
                 firstDiv,
                 group,
-                this.plugin.settings.groupsCollapsed
+                isCollapsedAtStart,
+                visibleCount
               )
             );
           }
@@ -463,178 +589,6 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
 
     return items;
   }
-  
-  public reflowArea(areaEl: HTMLElement, areaName: QuadrantName): void {
-    const items = Array.from(areaEl.querySelectorAll<HTMLElement>(`.${RV.ITEM}`));
-    if (items.length === 0) return;
-
-    const fragment = createFragment();
-    this.distributeItemsIntoColumns(fragment, areaEl, items, areaName);
-    areaEl.querySelectorAll(`.${RV.COLUMNS}`).forEach(col => col.remove());
-    areaEl.appendChild(fragment);
-  }
-
-  private distributeItemsIntoColumns(
-    targetHost: HTMLElement | DocumentFragment,
-    areaEl: HTMLElement,
-    items: HTMLElement[],
-    areaName: QuadrantName
-  ): void {
-    const visibleCount = items.reduce((count, el) => count + (this.isItemHidden(el) ? 0 : 1), 0);
-    if (visibleCount === 0) {
-      const hiddenCol = createDiv({ cls: RV.COLUMNS });
-      for (const item of items) {
-        hiddenCol.appendChild(item);
-      }
-      targetHost.appendChild(hiddenCol);
-      return;
-    }
-
-    // 1. Center, upper og left har enkle, faste regler
-    if (areaName === "center" || areaName === "upper" || areaName === "left") {
-      const colCount = this.getFixedColumnCount(areaName, visibleCount);
-      if (areaName === "upper") {
-        this.containerEl.toggleClass("rv-upper-wide", colCount > 1);
-        areaEl.toggleClass("is-scrolling", visibleCount > 12);
-      }
-      if (areaName === "left") {
-        areaEl.toggleClass("is-tall", visibleCount >= 4);
-      }
-      this.packByCount(targetHost, items, visibleCount, colCount);
-      return;
-    }
-
-    // 2. Lower og Right: Pakk etter tilgjengelig høyde i vinduet!
-    const availableHeight = this.getAvailableAreaHeight(areaName);
-    const columns = this.packByHeight(items, availableHeight, areaName);
-
-    if (areaName === "lower") {
-      areaEl.toggleClass("is-single-col", columns.length === 1);
-      areaEl.toggleClass("is-scrolling", columns.length > 4);
-    }
-
-    for (const col of columns) {
-      targetHost.appendChild(col);
-    }
-  }
-
-  private getAvailableAreaHeight(areaName: "lower" | "right"): number {
-    const containerRect = this.containerEl.getBoundingClientRect();
-    const centerRect = this.center?.getBoundingClientRect();
-
-    // Fallback hvis center ikke er målt ennå
-    if (!centerRect || centerRect.height === 0) {
-      return Math.max(80, Math.floor(containerRect.height * 0.44) - 16);
-    }
-
-    if (areaName === "lower") {
-      // Faktisk ledig plass fra bunnen av center til bunnen av vinduet
-      const spaceBelow = containerRect.bottom - centerRect.bottom - 28;
-      return Math.max(80, Math.floor(spaceBelow));
-    }
-
-    // Right: faktisk ledig plass fra toppen av vinduet ned til bunnen av center
-    const spaceAboveAndBeside = centerRect.bottom - containerRect.top - 24;
-    return Math.max(80, Math.floor(spaceAboveAndBeside));
-  }
-
-  private packByHeight(
-    items: HTMLElement[],
-    maxColHeight: number,
-    areaName: "lower" | "right"
-  ): HTMLElement[] {
-    // Mål faktiske høyder raskt i én samlet operasjon (ingen layout thrashing)
-    const visibleItems = items.filter(el => !this.isItemHidden(el));
-    const heights = new Map<HTMLElement, number>();
-
-    // Midlertidig måle-container hvis nodene ikke er i DOM ennå
-    const needsMeasure = visibleItems.some(el => el.offsetHeight === 0);
-    let measureHost: HTMLElement | null = null;
-    if (needsMeasure) {
-      measureHost = this.containerEl.createDiv({
-        cls: RV.COLUMNS,
-        attr: { style: "position:absolute; visibility:hidden; pointer-events:none; width:9em;" },
-      });
-      for (const el of visibleItems) measureHost.appendChild(el);
-    }
-
-    for (const el of visibleItems) {
-      heights.set(el, el.offsetHeight || 26);
-    }
-
-    measureHost?.remove();
-
-    // Hvis alt får plass i 1–4 balanserte kolonner i lower, fordel jevnt i stedet for å tømme alt i kolonne 1
-    const totalHeight = visibleItems.reduce((sum, el) => sum + (heights.get(el) ?? 26), 0);
-    const minColsNeeded = Math.max(1, Math.ceil(totalHeight / maxColHeight));
-    const targetCols = areaName === "lower" && visibleItems.length > 1
-      ? Math.max(minColsNeeded, Math.min(4, Math.ceil(visibleItems.length / 4)))
-      : minColsNeeded;
-
-    const targetColHeight = Math.min(maxColHeight, Math.ceil(totalHeight / targetCols) + 12);
-
-    const columns: HTMLElement[] = [createDiv({ cls: RV.COLUMNS })];
-    let currentCol = columns[0]!;
-    let currentHeight = 0;
-
-    for (const item of items) {
-      if (item.classList.contains("hidden")) {
-        // Skjulte gruppe-søsken følger alltid forrige synlige node
-        currentCol.appendChild(item);
-        continue;
-      }
-
-      const itemH = heights.get(item) ?? 26;
-      if (currentHeight > 0 && currentHeight + itemH > targetColHeight) {
-        currentCol = createDiv({ cls: RV.COLUMNS });
-        columns.push(currentCol);
-        currentHeight = 0;
-      }
-
-      currentCol.appendChild(item);
-      currentHeight += itemH;
-    }
-
-    return columns;
-  }
-
-  private getFixedColumnCount(areaName: "center" | "upper" | "left", visibleCount: number): number {
-    if (areaName === "center") return 1;
-    return visibleCount > 6 ? 2 : 1;
-  }
-
-  private packByCount(
-    targetHost: HTMLElement | DocumentFragment,
-    items: HTMLElement[],
-    visibleCount: number,
-    colCount: number
-  ): void {
-    const columns: HTMLElement[] = [];
-    for (let i = 0; i < colCount; i++) {
-      columns.push(createDiv({ cls: RV.COLUMNS }));
-    }
-
-    const firstCol = columns[0];
-    if (!firstCol) return;
-
-    const perCol = Math.max(1, Math.ceil(visibleCount / colCount));
-    let visibleIdx = 0;
-    let currentCol: HTMLElement = firstCol;
-
-    for (const item of items) {
-      if (!item.classList.contains("hidden")) {
-        const colIndex = Math.min(Math.floor(visibleIdx / perCol), colCount - 1);
-        currentCol = columns[colIndex] ?? firstCol;
-        visibleIdx++;
-      }
-      currentCol.appendChild(item);
-    }
-
-    for (const col of columns) {
-      targetHost.appendChild(col);
-    }
-  }
-
 
   // #endregion
 
@@ -686,7 +640,8 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
         n.isUsed &&
         n.assignedArea !== "ignored" &&
         n.div?.isConnected === true &&
-        !this.isItemHidden(n.div)
+        !this.isItemHidden(n.div) &&
+        !n.div.classList.contains("is-group-header-only")
     );
 
     for (const n of visibleNotes) {
@@ -906,15 +861,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     }
   }
 
-  private updateNoRightClass(): void {
-    const visibleRightItems = this.right
-      ? Array.from(this.right.querySelectorAll<HTMLElement>(`.${RV.ITEM}`)).filter(
-          (el) => !this.isItemHidden(el)
-        ).length
-      : 0;
 
-    this.containerEl.toggleClass("rv-no-right", visibleRightItems === 0);
-  }
 
   // #endregion
 }

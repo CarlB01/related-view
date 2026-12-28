@@ -8,6 +8,7 @@ export class ContextMenuManager {
   private containerEl: HTMLElement;
   private plugin: RelatedViewPlugin;
   private onSettingsChanged: () => void;
+  private onOpenDisplayControls: () => void;
 
   private touchTimerId: number | null = null;
   private touchStartX = 0;
@@ -18,11 +19,13 @@ export class ContextMenuManager {
   constructor(
     containerEl: HTMLElement,
     plugin: RelatedViewPlugin,
-    onSettingsChanged: () => void
+    onSettingsChanged: () => void,
+    onOpenDisplayControls: () => void
   ) {
     this.containerEl = containerEl;
     this.plugin = plugin;
     this.onSettingsChanged = onSettingsChanged;
+    this.onOpenDisplayControls = onOpenDisplayControls;
   }
 
   public setup(): void {
@@ -92,7 +95,10 @@ export class ContextMenuManager {
       `.${RV.PLUS_MINUS_BTN}`,
       `.${RV.INFO_BTN}`,
       `.${RV.INFO_HOVER}`,
+      `.${RV.CONTROLS_BTN}`,
+      `.${RV.CONTROLS_PANEL}`,
     ].join(", ");
+
 
     return target.closest(interactiveSelector) === null;
   }
@@ -191,30 +197,12 @@ export class ContextMenuManager {
     // 4. Hurtigvalg for maks tekstlengde
     menu.addItem((item) =>
       item
-        .setTitle("Max node label length")
-        .setIcon("text-cursor-input")
-        .setIsLabel(true)
+        .setTitle("Display controls…")
+        .setIcon("sliders-horizontal")
+        .onClick(() => {
+          this.onOpenDisplayControls();
+        })
     );
-
-    const presets: ReadonlyArray<{ label: string; value: number }> = [
-      { label: "No limit (full text)", value: 0 },
-      { label: "15 characters", value: 15 },
-      { label: "20 characters", value: 20 },
-      { label: "30 characters", value: 30 },
-      { label: "40 characters", value: 40 },
-    ];
-
-    for (const preset of presets) {
-      menu.addItem((item) =>
-        item
-          .setTitle(preset.label)
-          .setChecked(settings.maxLabelLength === preset.value)
-          .onClick(async () => {
-            settings.maxLabelLength = preset.value;
-            await this.applyAndSave();
-          })
-      );
-    }
 
     menu.addSeparator();
 
