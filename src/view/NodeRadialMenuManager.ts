@@ -1,4 +1,4 @@
-import { setIcon, TFile } from "obsidian";
+import { Platform, setIcon, TFile } from "obsidian";
 import RelatedViewPlugin from "../main.js";
 import { RelationDirection, RelationWriter } from "../data/RelationWriter.js";
 import { RV } from "../utils/constants.js";
@@ -25,9 +25,9 @@ export class NodeRadialMenuManager {
   private pressTimerId: number | null = null;
   private pressStartX = 0;
   private pressStartY = 0;
-  private suppressNextClick = false;
+  private suppressClickUntil = 0;
 
-  private readonly touchHoldDelayMs = 500;
+  private readonly touchHoldDelayMs = 380;
   private readonly mouseHoldDelayMs = 350;
   private readonly moveTolerancePx = 10;
 
@@ -47,7 +47,7 @@ export class NodeRadialMenuManager {
     plugin: RelatedViewPlugin,
     relationWriter: RelationWriter,
     onGraphMutated: () => void,
-    _onTouchPreview?: (notePath: string | null) => void
+    private onTouchPreview?: (notePath: string | null) => void
   ) {
     this.containerEl = containerEl;
     this.plugin = plugin;
@@ -70,102 +70,229 @@ export class NodeRadialMenuManager {
       true
     );
 
-    // 2. Hold inne på en node for å åpne 3-veis port-kompass
-    this.plugin.registerDomEvent(
-      document,
-      "pointerdown",
-      (event: PointerEvent) => {
-        if (event.pointerType === "mouse" && event.button !== 0) return;
+    // 2. MOBIL (iPhone / iPad) vs DESKTOP (Mac / PC)
+    if (Platform.isMobile) {
+      this.plugin.registerDomEvent(
+        this.containerEl,
+        "pointerdown",
+        (event: PointerEvent) => {
+          if (event.pointerType !== "touch") return;
 
-        const target = this.resolveEventElement(event.target);
-        if (!target) return;
+          const target = this.resolveEventElement(event.target);
+          if (!target) return;
 
-        if (this.confirmPopoverEl) {
-          if (!this.confirmPopoverEl.contains(target)) {
+          if (this.confirmPopoverEl) {
+            if (!this.confirmPopoverEl.contains(target)) {
+              this.closeAll();
+            }
+            return;
+          }
+
+          const nodeItem = this.findNodeItem(target);
+          if (!nodeItem) {
+            // Trykk på bakgrunnen mens ringmeny er åpen -> lukk den
+            if (this.session) this.closeAll();
+            return;
+          }
+
+          // Hvis en gammel ringmeny sto åpen, lukk den først
+          if (this.session) {
             this.closeAll();
           }
-          return;
-        }
 
-        const nodeItem = this.findNodeItem(target);
-        if (!nodeItem) return;
-
-        this.cancelPressTimer();
-        this.pressStartX = event.clientX;
-        this.pressStartY = event.clientY;
-
-        const delay =
-          event.pointerType === "touch"
-            ? this.touchHoldDelayMs
-            : this.mouseHoldDelayMs;
-
-        this.pressTimerId = window.setTimeout(() => {
-          this.pressTimerId = null;
-          this.suppressNextClick = true;
-          this.openCompassAt(nodeItem, this.pressStartX, this.pressStartY);
-        }, delay);
-      },
-      true
-    );
-
-    // 3. Bevegelse: Avbryt timer ved scroll/bevegelse før åpning, eller oppdater kompass & gummistrikk
-    this.plugin.registerDomEvent(
-      window,
-      "pointermove",
-      (event: PointerEvent) => {
-        if (this.pressTimerId !== null) {
-          const dx = Math.abs(event.clientX - this.pressStartX);
-          const dy = Math.abs(event.clientY - this.pressStartY);
-          if (dx > this.moveTolerancePx || dy > this.moveTolerancePx) {
-            this.cancelPressTimer();
+          const notePath = nodeItem.getAttribute("data-note-path");
+          if (notePath) {
+            this.onTouchPreview?.(notePath);
           }
-          return;
-        }
 
-        if (!this.session) return;
-        this.handleDragMove(event.clientX, event.clientY);
-      },
-      true
-    );
+          this.cancelPressTimer();
+          this.pressStartX = event.clientX;
+          this.pressStartY = event.clientY;
 
-    // 4. Slipp: Oppå node = bekreft lenke | I løse luften = åpne [[-velger | Ingen dra = avbryt
-    this.plugin.registerDomEvent(
-      window,
-      "pointerup",
-      (event: PointerEvent) => {
-        this.cancelPressTimer();
-        if (!this.session) return;
-        this.handleDragRelease(event.clientX, event.clientY);
-      },
-      true
-    );
+          // Fest lyttere DIREKTE på nodeItem (på iOS går touchmove/touchend til start-elementet!)
+          const cleanupItemListeners = () => {
+            nodeItem.removeEventListener("touchmove", onItemTouchMove, true);
+            nodeItem.removeEventListener("touchend", onItemTouchEnd, true);
+            nodeItem.removeEventListener("touchcancel", onItemTouchCancel, true);
+            nodeItem.removeEventListener("pointermove", onItemPointerMove, true);
+            nodeItem.removeEventListener("pointerup", onItemPointerUp, true);
+          };
 
-    this.plugin.registerDomEvent(
-      window,
-      "pointercancel",
-      () => {
-        this.cancelPressTimer();
-        if (this.session) {
-          this.closeAll();
-        }
-      },
-      true
-    );
+          const handleMoveCoords = (x: number, y: number, ev: Event) => {
+            if (this.pressTimerId !== null) {
+              const dx = Math.abs(x - this.pressStartX);
+              const dy = Math.abs(y - this.pressStartY);
+              if (dx > this.moveTolerancePx || dy > this.moveTolerancePx) {
+                this.cancelPressTimer();
+                this.onTouchPreview?.(null);
+                cleanupItemListeners();
+              }
+              return;
+            }
 
-    // 5. Blokker utilsiktet lenke-åpning rett etter hold-og-dra
+            if (!this.session) return;
+            if (ev.cancelable) {
+              ev.preventDefault();
+              ev.stopPropagation();
+            }
+            this.handleDragMove(x, y);
+          };
+
+          const handleReleaseCoords = (x: number, y: number, ev: Event) => {
+            this.cancelPressTimer();
+            cleanupItemListeners();
+
+            if (!this.session) {
+              this.onTouchPreview?.(null);
+              return;
+            }
+            if (ev.cancelable) {
+              ev.preventDefault();
+              ev.stopPropagation();
+            }
+            this.handleDragRelease(x, y);
+          };
+
+          const onItemTouchMove = (ev: TouchEvent) => {
+            const t = ev.touches[0];
+            if (t) handleMoveCoords(t.clientX, t.clientY, ev);
+          };
+
+          const onItemTouchEnd = (ev: TouchEvent) => {
+            const t = ev.changedTouches[0];
+            const x = t ? t.clientX : (this.session?.anchorX ?? this.pressStartX);
+            const y = t ? t.clientY : (this.session?.anchorY ?? this.pressStartY);
+            handleReleaseCoords(x, y, ev);
+          };
+
+          const onItemTouchCancel = () => {
+            this.cancelPressTimer();
+            this.onTouchPreview?.(null);
+            cleanupItemListeners();
+          };
+
+          const onItemPointerMove = (ev: PointerEvent) => {
+            if (ev.pointerType !== "touch") return;
+            handleMoveCoords(ev.clientX, ev.clientY, ev);
+          };
+
+          const onItemPointerUp = (ev: PointerEvent) => {
+            if (ev.pointerType !== "touch") return;
+            handleReleaseCoords(ev.clientX, ev.clientY, ev);
+          };
+
+          nodeItem.addEventListener("touchmove", onItemTouchMove, { capture: true, passive: false });
+          nodeItem.addEventListener("touchend", onItemTouchEnd, { capture: true, passive: false });
+          nodeItem.addEventListener("touchcancel", onItemTouchCancel, { capture: true, passive: true });
+          nodeItem.addEventListener("pointermove", onItemPointerMove, { capture: true, passive: false });
+          nodeItem.addEventListener("pointerup", onItemPointerUp, { capture: true, passive: false });
+
+          this.pressTimerId = window.setTimeout(() => {
+            this.pressTimerId = null;
+            this.suppressClickUntil = Date.now() + 400;
+            this.onTouchPreview?.(null);
+            this.openCompassAt(nodeItem, this.pressStartX, this.pressStartY);
+          }, this.touchHoldDelayMs);
+        },
+        { passive: true }
+      );
+    } else {  
+      // DESKTOP (Mac / PC): Den fungerende koden 100 % uendret
+      this.plugin.registerDomEvent(
+        document,
+        "pointerdown",
+        (event: PointerEvent) => {
+          if (event.pointerType === "mouse" && event.button !== 0) return;
+
+          const target = this.resolveEventElement(event.target);
+          if (!target) return;
+
+          if (this.confirmPopoverEl) {
+            if (!this.confirmPopoverEl.contains(target)) {
+              this.closeAll();
+            }
+            return;
+          }
+
+          const nodeItem = this.findNodeItem(target);
+          if (!nodeItem) return;
+
+          this.cancelPressTimer();
+          this.pressStartX = event.clientX;
+          this.pressStartY = event.clientY;
+
+          this.pressTimerId = window.setTimeout(() => {
+            this.pressTimerId = null;
+            this.suppressClickUntil = Date.now() + 400;
+            this.openCompassAt(nodeItem, this.pressStartX, this.pressStartY);
+          }, this.mouseHoldDelayMs);
+        },
+        true
+      );
+
+      this.plugin.registerDomEvent(
+        window,
+        "pointermove",
+        (event: PointerEvent) => {
+          if (event.pointerType === "mouse") {
+            if (this.pressTimerId !== null) {
+              const dx = Math.abs(event.clientX - this.pressStartX);
+              const dy = Math.abs(event.clientY - this.pressStartY);
+              if (dx > this.moveTolerancePx || dy > this.moveTolerancePx) {
+                this.cancelPressTimer();
+              }
+              return;
+            }
+
+            if (!this.session) return;
+            this.handleDragMove(event.clientX, event.clientY);
+          }
+        },
+        true
+      );
+
+      this.plugin.registerDomEvent(
+        window,
+        "pointerup",
+        (event: PointerEvent) => {
+          if (event.pointerType !== "mouse") return;
+          this.cancelPressTimer();
+          if (!this.session) return;
+          this.handleDragRelease(event.clientX, event.clientY);
+        },
+        true
+      );
+
+      this.plugin.registerDomEvent(
+        window,
+        "pointercancel",
+        () => {
+          this.cancelPressTimer();
+          if (this.session) {
+            this.closeAll();
+          }
+        },
+        true
+      );
+    }
+
+    // 3. Blokker utilsiktet lenke-åpning rett etter hold-og-dra (kun inni grafen og innen 400 ms)
     this.plugin.registerDomEvent(
       document,
       "click",
       (event: MouseEvent) => {
-        if (!this.suppressNextClick) return;
-        this.suppressNextClick = false;
-        event.preventDefault();
-        event.stopPropagation();
+        if (Date.now() > this.suppressClickUntil) return;
+        this.suppressClickUntil = 0;
+        const target = this.resolveEventElement(event.target);
+        if (target && this.isInsideGraphOrPortal(target)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
       },
       true
     );
 
-    // 6. Escape lukker alt
+    // 4. Escape lukker alt
     this.plugin.registerDomEvent(document, "keydown", (event: KeyboardEvent) => {
       if (event.key === "Escape" && (this.session || this.confirmPopoverEl)) {
         this.closeAll();
@@ -247,9 +374,20 @@ export class NodeRadialMenuManager {
 
     this.closeAll();
 
+    const hostEl = Platform.isMobile ? this.containerEl : document.body;
+    const hostRect = Platform.isMobile
+      ? this.containerEl.getBoundingClientRect()
+      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+
     const pad = 48;
-    const anchorX = Math.max(pad, Math.min(window.innerWidth - pad, clientX));
-    const anchorY = Math.max(pad, Math.min(window.innerHeight - pad, clientY));
+    const anchorX = Math.max(
+      hostRect.left + pad,
+      Math.min(hostRect.left + hostRect.width - pad, clientX)
+    );
+    const anchorY = Math.max(
+      hostRect.top + pad,
+      Math.min(hostRect.top + hostRect.height - pad, clientY)
+    );
 
     this.session = {
       sourceFile,
@@ -263,7 +401,7 @@ export class NodeRadialMenuManager {
     };
 
     // Gummistrikk-SVG-lag i viewporten (dekker både hovedgraf og utvidet skuffe-portal)
-    const svgHost = document.body.createDiv({
+    const svgHost = hostEl.createDiv({
       cls: `${RV.CONTAINER} rv-radial-svg-host`,
     });
     const svg = svgHost.createSvg("svg", {
@@ -277,12 +415,11 @@ export class NodeRadialMenuManager {
     this.rubberPathEl = path;
 
     // Retnings-siktemerke i viewporten
-    const overlay = document.body.createDiv({
+    const overlay = hostEl.createDiv({
       cls: `${RV.CONTAINER} rv-radial-compass`,
     });
-    overlay.style.left = `${anchorX}px`;
-    overlay.style.top = `${anchorY}px`;
-
+    overlay.style.left = `${anchorX - hostRect.left}px`;
+    overlay.style.top = `${anchorY - hostRect.top}px`;
     overlay.createDiv({ cls: "rv-radial-ring" });
     overlay.createDiv({ cls: "rv-radial-hub" });
 
@@ -359,15 +496,28 @@ export class NodeRadialMenuManager {
 
     // 3. Tegn gummistrikk-linje + magnetisk snap og lys på mål-porten (gate)
     if (this.session.selectedDirection && this.rubberPathEl) {
-      const p1 = { x: this.session.anchorX, y: this.session.anchorY };
-      let p2 = { x: clientX, y: clientY };
+      const hostRect = Platform.isMobile
+        ? this.containerEl.getBoundingClientRect()
+        : { left: 0, top: 0 };
+
+      const p1 = {
+        x: this.session.anchorX - hostRect.left,
+        y: this.session.anchorY - hostRect.top,
+      };
+      let p2 = {
+        x: clientX - hostRect.left,
+        y: clientY - hostRect.top,
+      };
 
       if (this.session.hoveredTargetItemEl) {
         const resolved = this.resolveTargetGate(
           this.session.hoveredTargetItemEl,
           this.session.selectedDirection
         );
-        p2 = resolved.point;
+        p2 = {
+          x: resolved.point.x - hostRect.left,
+          y: resolved.point.y - hostRect.top,
+        };
 
         if (this.session.hoveredTargetGateEl !== resolved.gateEl) {
           this.session.hoveredTargetGateEl?.removeClass("is-radial-gate-target");
@@ -440,6 +590,29 @@ export class NodeRadialMenuManager {
         return item;
       }
     }
+
+    // iOS fallback: sjekk direkte mot getBoundingClientRect() på synlige noder i grafen
+    const allItems = this.containerEl.querySelectorAll<HTMLElement>(`.${RV.ITEM}`);
+    for (const item of allItems) {
+      if (item.classList.contains("hidden") || item.classList.contains("is-group-header-only")) {
+        continue;
+      }
+      const targetBox = item.querySelector<HTMLElement>(`.${RV.LINKDIV}`) ?? item;
+      const rect = targetBox.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+
+      // Gi en liten, behagelig finger-margin (6px) rundt noden på touch
+      const pad = 6;
+      if (
+        clientX >= rect.left - pad &&
+        clientX <= rect.right + pad &&
+        clientY >= rect.top - pad &&
+        clientY <= rect.bottom + pad
+      ) {
+        return item;
+      }
+    }
+
     return null;
   }
 
@@ -500,7 +673,12 @@ export class NodeRadialMenuManager {
   ): void {
     this.closeAll();
 
-    const pop = document.body.createDiv({
+    const hostEl = Platform.isMobile ? this.containerEl : document.body;
+    const hostRect = Platform.isMobile
+      ? this.containerEl.getBoundingClientRect()
+      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+
+    const pop = hostEl.createDiv({
       cls: `${RV.CONTAINER} rv-radial-confirm-popover`,
     });
 
@@ -552,14 +730,21 @@ export class NodeRadialMenuManager {
     const maxLeft = Math.max(margin, window.innerWidth - popRect.width - margin);
     const maxTop = Math.max(margin, window.innerHeight - popRect.height - margin);
 
-    const safeLeft = Math.max(margin, Math.min(maxLeft, clientX - popRect.width / 2));
-    const safeTop = Math.max(margin, Math.min(maxTop, clientY - popRect.height - 12));
-
+    const safeLeft = Math.max(
+      margin,
+      Math.min(maxLeft, clientX - hostRect.left - popRect.width / 2)
+    );
+    const safeTop = Math.max(
+      margin,
+      Math.min(maxTop, clientY - hostRect.top - popRect.height - 12)
+    );
+    
     pop.style.left = `${safeLeft}px`;
     pop.style.top = `${safeTop}px`;
   }
 
   private openSuggestModal(sourceFile: TFile, direction: RelationDirection): void {
+    this.suppressClickUntil = 0;
     new NodeLinkSuggestModal(
       this.plugin.app,
       sourceFile,

@@ -1268,3 +1268,15 @@
   font-size: var(--font-ui-smaller);
   padding: 0.25em 0.65em;
 }
+
+.view-content.rv-container > .rv-radial-compass,
+.view-content.rv-container > .rv-radial-confirm-popover {
+  position: absolute;
+}
+
+.view-content.rv-container > .rv-radial-svg-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
