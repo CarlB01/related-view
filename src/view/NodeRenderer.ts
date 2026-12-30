@@ -45,6 +45,7 @@ export class NodeRenderer {
       attr: {
         "data-href": node.path,
         "href": routingPath,
+        "draggable": "false",
       },
     });
 

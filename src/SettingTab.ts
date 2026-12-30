@@ -65,7 +65,7 @@ export class SettingTab extends PluginSettingTab {
           },
           {
             name: "Parents tags",
-            desc: "Notes containing these #tags will automatically be routed to the upper parent quadrant.",
+            desc: "Notes containing these tags will automatically be routed to the upper parent quadrant.",
             control: {
               type: "textarea",
               key: "parentTags",
@@ -85,7 +85,7 @@ export class SettingTab extends PluginSettingTab {
           },
           {
             name: "Children tags",
-            desc: "Notes containing these #tags will be routed to the lower child quadrant.",
+            desc: "Notes containing these tags will be routed to the lower child quadrant.",
             control: {
               type: "textarea",
               key: "childTags",
@@ -105,7 +105,7 @@ export class SettingTab extends PluginSettingTab {
           },
           {
             name: "Friends tags",
-            desc: "Notes containing these #tags will be routed to the left quadrant.",
+            desc: "Notes containing these tags will be routed to the left quadrant.",
             control: {
               type: "textarea",
               key: "friendTags",
@@ -117,11 +117,44 @@ export class SettingTab extends PluginSettingTab {
       },
       {
         type: "group",
+        heading: "Default link creation",
+        items: [
+          {
+            name: "Default parent property",
+            desc: "Frontmatter property used when creating or linking a new parent from the graph (e.g., parent).",
+            control: {
+              type: "text",
+              key: "defaultParentProperty",
+              placeholder: "parent",
+            },
+          },
+          {
+            name: "Default child property",
+            desc: "Frontmatter property used when creating or linking a new child from the graph (e.g., child).",
+            control: {
+              type: "text",
+              key: "defaultChildProperty",
+              placeholder: "child",
+            },
+          },
+          {
+            name: "Default friend property",
+            desc: "Frontmatter property used when creating or linking a new friend from the graph (e.g., friend).",
+            control: {
+              type: "text",
+              key: "defaultFriendProperty",
+              placeholder: "friend",
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
         heading: "Blacklist & exclusion filters",
         items: [
           {
             name: "Ignore following tags",
-            desc: "Notes matching these specific #tags will be completely suppressed from the graph network.",
+            desc: "Notes matching these specific tags will be completely suppressed from the graph network.",
             control: {
               type: "text",
               key: "ignoreTags",
@@ -271,6 +304,12 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "groupVisibleCount",
     ]);
 
+    const singlePropKeys = new Set([
+      "defaultParentProperty",
+      "defaultChildProperty",
+      "defaultFriendProperty",
+    ]);
+
     if (key === "layoutFlowMode") {
       settings.layoutFlowMode = value === "vertical" ? "vertical" : "horizontal";
     } else if (textKeys.has(key)) {
@@ -283,6 +322,9 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       const clamped = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
       (settings as Record<string, unknown>)[key] =
         key === "groupVisibleCount" ? Math.min(10, clamped) : clamped;
+    } else if (singlePropKeys.has(key)) {
+      const str = typeof value === "string" ? value.trim() : "";
+      (settings as Record<string, unknown>)[key] = str;
     } else {
       (settings as Record<string, unknown>)[key] = value;
     }

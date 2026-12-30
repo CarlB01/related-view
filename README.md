@@ -99,8 +99,8 @@ FRIENDS ◄► CENTER   SIBLINGS
 
 | Quadrant Area | What Appears Here | How It Is Discovered |
 | :--- | :--- | :--- |
-| **`PARENTS`** *(Top)* | Ancestors, parent topics, or MOCs. | Configured parent properties or frontmatter `#tags`. |
-| **`FRIENDS`** *(Left)* | Lateral peer notes and related concepts. | Configured friend properties or frontmatter `#tags` *(one-way link is enough)*. |
+| **`PARENTS`** *(Top)* | Ancestors, parent topics, or MOCs. | Configured parent `properties` or frontmatter `tags`. |
+| **`FRIENDS`** *(Left)* | Lateral peer notes and related concepts. | Configured friend `properties` or frontmatter `tags` *(one-way link is enough)*. |
 | **`CENTER`** | Your currently active note. | Anchors the entire spatial layout. |
 | **`CHILDREN`** *(Bottom)* | Sub-notes, details, and general links. | Child properties/tags first, followed by body-text links (`undefined`). |
 | **`SIBLINGS`** *(Right)* | Other notes sharing the same parent(s). | Tier 1: Explicit frontmatter siblings. Tier 2: Body-text siblings. |
@@ -108,7 +108,7 @@ FRIENDS ◄► CENTER   SIBLINGS
 💡 **Bidirectional Resolution:** You never need to maintain links in both files. Whether a parent links down to a child or a child links up to a parent, Related Nodes resolves both directions automatically.
 
 ### 2. Optional Frontmatter Setup
-Add any of these properties to your notes (all property names and `#tags` are customizable in **Settings → Related nodes**):
+Add any of these properties to your notes (all property names and `tags` are customizable in **Settings → Related nodes**):
 
 ```yaml
 ---

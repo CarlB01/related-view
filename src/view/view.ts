@@ -5,7 +5,7 @@ import { RV } from '../utils/constants.js';
 import { ExternalFeederScanner } from '../ExternalFeeder.js';
 
 // Import our isolated sub-managers
-import { ViewFileResolver } from './ViewFileResolver.js';
+import { ViewFileResolver } from '../utils/ViewFileResolver.js';
 import { ViewLifecycleManager } from './ViewLifecycleManager.js';
 import { ViewLinkHandler } from './ViewLinkHandler.js';
 

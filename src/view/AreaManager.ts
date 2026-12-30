@@ -16,6 +16,8 @@ import { ContextMenuManager } from "./ContextMenuManager.js";
 import { ParentToggleManager } from "./ParentToggleManager.js";
 import { AreaKey, SlotGridSolver } from "./SlotGridSolver.js";
 import { DisplayControlsManager } from "./DisplayControlsManager.js";
+import { NodeRadialMenuManager } from "./NodeRadialMenuManager.js";
+import { RelationWriter } from "../data/RelationWriter.js";
 
 type QuadrantName = "center" | "upper" | "left" | "lower" | "right";
 
@@ -53,6 +55,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
   private contextMenuManager: ContextMenuManager;
   private parentToggleManager: ParentToggleManager;
   private displayControlsManager: DisplayControlsManager;
+  private nodeRadialMenuManager: NodeRadialMenuManager;
 
   private isFriendsCollapsed = false;
   private boundFriendsBlockHandler: ((event: Event) => void) | null = null;
@@ -92,6 +95,34 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.popupManager = new PopupManager(this.containerEl, this.plugin);
     this.hoverManager = new HoverHighlightManager(this.containerEl, this.linkCache, this.nodeElByPath);
 
+    const handleLiveSettingsChanged = () => {
+      this.graph.noteCache.clear();
+      const activeFile = this.plugin.app.workspace.getActiveFile();
+      if (activeFile) {
+        const leafView = this.plugin.app.workspace.getLeavesOfType(RV.VIEW_TYPE)[0]?.view;
+        if (leafView && "onFileChange" in leafView && typeof leafView.onFileChange === "function") {
+          (leafView as { onFileChange(file: typeof activeFile): void }).onFileChange(activeFile);
+        }
+      }
+      this.renderGraph();
+    };
+
+    const relationWriter = new RelationWriter(this.plugin.app, this.plugin.settings);
+
+    this.nodeRadialMenuManager = new NodeRadialMenuManager(
+      this.containerEl,
+      this.plugin,
+      relationWriter,
+      handleLiveSettingsChanged,
+      (notePath: string | null) => {
+        if (notePath !== null) {
+          this.hoverManager.applyHoverHighlight(notePath);
+        } else {
+          this.hoverManager.clearHoverHighlight();
+        }
+      }
+    );
+
     this.drawerExpandManager = new DrawerExpandManager(
       this.containerEl,
       () => this.requestRedraw(),
@@ -116,20 +147,9 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
       },
       () => {
         this.applySolvedLayout();
-      }
+      },
+      () => this.nodeRadialMenuManager.isActive()
     );
-
-    const handleLiveSettingsChanged = () => {
-      this.graph.noteCache.clear();
-      const activeFile = this.plugin.app.workspace.getActiveFile();
-      if (activeFile) {
-        const leafView = this.plugin.app.workspace.getLeavesOfType(RV.VIEW_TYPE)[0]?.view;
-        if (leafView && "onFileChange" in leafView && typeof leafView.onFileChange === "function") {
-          (leafView as { onFileChange(file: typeof activeFile): void }).onFileChange(activeFile);
-        }
-      }
-      this.renderGraph();
-    };
 
     this.displayControlsManager = new DisplayControlsManager(
       this.containerEl,
@@ -143,8 +163,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
       handleLiveSettingsChanged,
       () => this.displayControlsManager.open()
     );
-
-
+    
     this.debouncedRender = debounce(this.executeRenderGraph.bind(this), 40, true);
   }
 
@@ -158,6 +177,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.drawerExpandManager.setup();
     this.contextMenuManager.setup();
     this.displayControlsManager.setup();
+    this.nodeRadialMenuManager.setup();
     this.setupFriendsToggleListeners();
 
     // resizeObserver
@@ -211,6 +231,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.drawerExpandManager.teardown();
     this.contextMenuManager.teardown();
     this.displayControlsManager.teardown();
+    this.nodeRadialMenuManager.teardown();
     this.teardownFriendsToggleListeners();
   }
 
@@ -260,6 +281,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     if (!centerNote || !this.containerEl?.isConnected) return;
     if (this.containerEl.clientWidth === 0 || this.containerEl.clientHeight === 0) return;
 
+    this.nodeRadialMenuManager.closeAll();
     this.drawerExpandManager.collapse();
     this.containerEl.empty();
     this.containerEl.className = `view-content ${RV.CONTAINER}`;

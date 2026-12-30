@@ -30,7 +30,9 @@ export class SettingsManager {
   public showInFileMenu: boolean = true;
   public drawerExpandDelayMs: number = 500; // (0 = disabled, f.eks. 500 = 500 ms)
   public layoutFlowMode: LayoutFlowMode = "horizontal";
-
+  public defaultParentProperty: string = "";
+  public defaultChildProperty: string = "";
+  public defaultFriendProperty: string = "";
 
   // ==========================================================================
   // Pre-Compiled Hydrated Sets (O(1) lookups target for high-velocity graph loops)
@@ -60,6 +62,10 @@ export class SettingsManager {
     this.groupVisibleCount = Number.isFinite(rawVisible)
       ? Math.max(0, Math.min(10, Math.floor(rawVisible)))
       : 1;
+
+    this.defaultParentProperty = (this.defaultParentProperty ?? "").trim();
+    this.defaultChildProperty = (this.defaultChildProperty ?? "").trim();
+    this.defaultFriendProperty = (this.defaultFriendProperty ?? "").trim();
 
       // Utility pipeline parsing string configurations into optimized structural arrays
     const parseStr = (str: string): string[] => {

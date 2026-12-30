@@ -154,6 +154,43 @@ export class DrawingUtils {
     }
   }
 
+    /**
+   * Beregner SVG kubisk Bézier-bane ("M ... C ...") for enten vertikal (up/down)
+   * eller horisontal (left/right) retning. Gjenbrukes både for ekte koblinger og drag-to-link.
+   */
+  public static buildDirectionalBezierD(
+    p1: Point,
+    p2: Point,
+    fromDir: "up" | "down" | "left" | "right",
+    toDir: "up" | "down" | "left" | "right"
+  ): string {
+    const isHorizontal = fromDir === "left" || fromDir === "right";
+
+    if (isHorizontal) {
+      const bendStrength = Math.max(35, Math.abs(p2.x - p1.x) * 0.4);
+      const dirA = fromDir === "left" ? -1 : 1;
+      const dirB = toDir === "left" ? -1 : 1;
+
+      const cp1x = p1.x + bendStrength * dirA;
+      const cp1y = p1.y;
+      const cp2x = p2.x + bendStrength * dirB;
+      const cp2y = p2.y;
+
+      return `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    }
+
+    const verticalStrength = Math.max(40, Math.abs(p2.y - p1.y) * 0.7);
+    const dirVertA = fromDir === "up" ? -1 : 1;
+    const dirVertB = toDir === "up" ? -1 : 1;
+
+    const cp1x = p1.x;
+    const cp1y = p1.y + verticalStrength * dirVertA;
+    const cp2x = p2.x;
+    const cp2y = p2.y + verticalStrength * dirVertB;
+
+    return `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+  }
+
   /**
    * Compiles Bezier path configurations and returns a normalized SVG "d" vector string.
    */
@@ -163,40 +200,7 @@ export class DrawingUtils {
     fromGate: Gate, 
     toGate: Gate
   ): string {
-    // Evaluates vector alignment to select either vertical spine mapping or horizontal gate routing
-    const isFriendLink = fromGate.direction === 'left' || fromGate.direction === 'right';
-
-    if (isFriendLink) {
-        // === HORIZONTAL BEZIER CURVE CHANNEL ===
-        const bendStrength = Math.max(35, Math.abs(p2.x - p1.x) * 0.4);
-
-        const dirA = fromGate.direction === 'left' ? -1 : 1;
-        const cp1x = p1.x + (bendStrength * dirA);
-        const cp1y = p1.y; 
-
-        const dirB = toGate.direction === 'left' ? -1 : 1;
-        const cp2x = p2.x + (bendStrength * dirB);
-        const cp2y = p2.y; 
-
-        return `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
-    }
-
-    // ==========================================================================
-    // VERTICAL BEZIER S-CURVE CHANNEL (Parents / Children Spine Routing)
-    // ==========================================================================
-    const verticalStrength = Math.max(40, Math.abs(p2.y - p1.y) * 0.7);
-
-    // Locks horizontal axis delta targets to guarantee 100% vertical launch angles
-    const dirVertA = fromGate.direction === 'up' ? -1 : 1;
-    const cp1x = p1.x; 
-    const cp1y = p1.y + (verticalStrength * dirVertA);
-
-    // Locks horizontal landing delta targets to guarantee 100% vertical arrival angles
-    const dirVertB = toGate.direction === 'up' ? -1 : 1;
-    const cp2x = p2.x; 
-    const cp2y = p2.y + (verticalStrength * dirVertB);
-
-    return `M ${p1.x} ${p1.y} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+    return this.buildDirectionalBezierD(p1, p2, fromGate.direction, toGate.direction);
   }
 
   public static isBadGateRect(rect: DOMRect, cornerEpsilon: number): boolean {

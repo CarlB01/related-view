@@ -63,7 +63,8 @@ export class DrawerExpandManager {
       maxPortalW: number,
       maxPortalH: number
     ) => void,
-    private readonly onPortalCollapse?: () => void
+    private readonly onPortalCollapse?: () => void,
+    private readonly isInteractionLocked?: () => boolean
   ) {
     this.containerEl = containerEl;
     this.onRequestRedraw = onRequestRedraw;
@@ -77,15 +78,23 @@ export class DrawerExpandManager {
     if (Platform.isMobile) return;
 
     this.boundMouseMove = (event: MouseEvent) => {
-      const target = event.target instanceof HTMLElement ? event.target : null;
-      if (!target) return;
-
-      // Sjekk om musen er inne i den åpne portalen
-      if (this.isExpanded && (this.portalEl?.contains(target) || Boolean(target.closest(".hover-popover")))) {
+      // Ikke lukk eller bytt portal mens brukeren drar en relasjonslinje eller bekrefter en lenke
+      if (this.isInteractionLocked?.()) {
         this.cancelCollapseTimer();
         return;
       }
 
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!target) return;
+
+      // Sjekk om musen er inne i den åpne portalen
+      if (
+        this.isExpanded &&
+        (this.portalEl?.contains(target) || Boolean(target.closest(".hover-popover")))
+      ) {
+        this.cancelCollapseTimer();
+        return;
+      }
 
       // Finn om musen peker på lower eller right inni containerEl
       const hoveredArea = this.containerEl.contains(target)
@@ -100,7 +109,6 @@ export class DrawerExpandManager {
           this.collapse();
         }
 
-        // I setup(), inne i if (!this.isExpanded):
         if (!this.isExpanded) {
           const delayMs = this.getDwellDelayMs();
           if (delayMs <= 0) {
@@ -136,8 +144,18 @@ export class DrawerExpandManager {
     };
 
     this.boundMouseLeave = (event: MouseEvent) => {
-    const related = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-    if (related && (this.portalEl?.contains(related) || Boolean(related.closest(".hover-popover")))) return;
+      if (this.isInteractionLocked?.()) {
+        this.cancelCollapseTimer();
+        return;
+      }
+
+      const related = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+      if (
+        related &&
+        (this.portalEl?.contains(related) || Boolean(related.closest(".hover-popover")))
+      ) {
+        return;
+      }
 
       this.cancelDwellTimer();
       this.pendingTargetEl = null;

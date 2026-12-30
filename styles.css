@@ -380,6 +380,9 @@
     transition: box-shadow var(--rv-glow-speed) ease-out;
     backdrop-filter: var(--rv-blur);
     -webkit-backdrop-filter: var(--rv-blur);
+
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
   }
 
   /* Standard utseende KUN for noder som IKKE er stylet av Re-Supercharged Links */
@@ -1051,4 +1054,217 @@
     background-color: transparent;
     text-decoration: underline;
   }
+}
+
+/* =================================================================== */
+/* 17. NODE LINK SUGGEST MODAL                                         */
+/* =================================================================== */
+.rv-suggest-item .rv-suggest-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.rv-suggest-item .rv-suggest-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.rv-suggest-item .rv-suggest-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rv-suggest-item .rv-suggest-title {
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rv-suggest-item .rv-suggest-subtext {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =================================================================== */
+/* 18. 3-WAY DIRECTION COMPASS (GESTURE GUIDE) & DRAG-TO-LINK          */
+/* =================================================================== */
+.rv-container.rv-radial-compass {
+  position: fixed;
+  width: 0;
+  height: 0;
+  z-index: calc(var(--rv-drawer-portal-z-index) + 5);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rv-container.rv-radial-svg-host {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: calc(var(--rv-drawer-portal-z-index) + 6);
+}
+
+.rv-container.rv-radial-svg-host .rv-radial-rubber-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.rv-container {
+  .rv-radial-rubber-path {
+    fill: none;
+    stroke: var(--interactive-accent);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+    stroke-linecap: round;
+  }
+
+  .rv-radial-ring {
+    position: absolute;
+    width: 5.2em;
+    height: 5.2em;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1.5px dashed color-mix(in srgb, var(--interactive-accent) 65%, transparent);
+    background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--background-secondary) 94%, transparent) 0%,
+      color-mix(in srgb, var(--background-secondary) 82%, transparent) 68%,
+      color-mix(in srgb, var(--background-secondary) 35%, transparent) 100%
+    );
+    box-shadow: var(--shadow-s);
+    pointer-events: none;
+  }
+
+  .rv-radial-hub {
+    position: absolute;
+    width: 0.55em;
+    height: 0.55em;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background-color: var(--interactive-accent);
+    pointer-events: none;
+  }
+
+  .rv-radial-cue {
+    position: absolute;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.05em;
+    padding: 0.2em 0.45em;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--background-secondary) 90%, transparent);
+    color: var(--text-normal);
+    font-size: var(--font-ui-smaller);
+    font-weight: var(--font-semibold);
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: transform 0.08s ease-out, color 0.08s ease-out;
+  }
+
+  .rv-radial-cue.is-north {
+    transform: translate(-50%, calc(-100% - 1.35em));
+  }
+
+  .rv-radial-cue.is-south {
+    flex-direction: column-reverse;
+    transform: translate(-50%, 1.35em);
+  }
+
+  .rv-radial-cue.is-west {
+    flex-direction: row;
+    gap: 0.15em;
+    transform: translate(calc(-100% - 1.35em), -50%);
+  }
+
+  .rv-radial-cue.is-selected {
+    color: var(--interactive-accent);
+  }
+
+  .rv-radial-cue.is-north.is-selected {
+    transform: translate(-50%, calc(-100% - 1.55em)) scale(1.18);
+  }
+
+  .rv-radial-cue.is-south.is-selected {
+    transform: translate(-50%, 1.55em) scale(1.18);
+  }
+
+  .rv-radial-cue.is-west.is-selected {
+    transform: translate(calc(-100% - 1.55em), -50%) scale(1.18);
+  }
+
+  .rv-radial-cue-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .rv-radial-cue-label {
+    font-size: 0.82em;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  .item.is-radial-drop-target .rv-node-link {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0.7em color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+  }
+
+  .rv-gate-svg.is-radial-gate-target circle {
+    fill: var(--interactive-accent);
+    stroke: var(--interactive-accent);
+    filter: drop-shadow(0 0 0.35em var(--interactive-accent));
+  }
+}
+
+.rv-container.rv-radial-confirm-popover {
+  position: fixed;
+  z-index: calc(var(--rv-drawer-portal-z-index) + 7);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(16em, calc(100vw - 16px));
+  padding: 0.65em 0.75em;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  box-shadow: var(--shadow-s);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+}
+
+.rv-container .rv-radial-confirm-text {
+  font-size: var(--font-ui-smaller);
+  line-height: 1.35;
+  color: var(--text-normal);
+  word-break: break-word;
+}
+
+.rv-container .rv-radial-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4em;
+}
+
+.rv-container .rv-radial-confirm-actions button {
+  font-size: var(--font-ui-smaller);
+  padding: 0.25em 0.65em;
 }
