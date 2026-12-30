@@ -7,9 +7,9 @@
 
 # ✨ Related Nodes (Related-View) for Obsidian
 
-A fast, organic, bidirectional graph view designed to live right inside your Obsidian sidebar—or pop out into its own dedicated window. **Related Nodes** maps, classifies, and visualizes how your active note connects to the rest of your vault in real time, without heavy database overhead.
+A fast, organic, bidirectional graph designed to live right inside your Obsidian sidebar—or pop out into its own window. **Related Nodes** maps how your active note connects to the rest of your vault in real time, while letting you create, link, and grow new ideas directly inside the graph on both desktop and mobile.
 
-> *"Structure is liberation. Your notes belong to you, and your graph should adapt to the way you think."*
+> *"Structure is liberation. Your notes belong to you, and your graph should not only adapt to the way you think—it should be where your new ideas take shape."*
 
 ---
 
@@ -22,6 +22,38 @@ The built-in Obsidian graph is often too minimal to read at a glance, while full
 ---
 
 ## 🚀 Key Features
+
+### 🧭 Build & Connect Directly in the Graph (3-Way Direction Compass)
+
+Your graph isn't just a passive map anymore—it's a spatial workspace where you can build, link, and expand your knowledge network directly inside the view on both **Desktop** and **iPhone/iPad**.
+
+* **3-Way Direction Compass:** Press and hold any node (both in the main graph and inside expanded desktop drawers) to summon a tactile direction compass around your cursor or thumb (`↑ Parent`, `↓ Child`, `← Friend`).
+* **Magnetic Port Snapping & Live Preview:** Drag toward any visible node to pull a directional Bézier preview curve that magnetically snaps to and illuminates the target node's matching gate (`up`, `down`, or `left`), followed by a one-tap confirmation popover.
+* **Instant Note Search & Creation:** Release your drag in open space to open a fast fuzzy-search note picker across titles, folders, and aliases—or type a new title to create and link a brand-new note in a single motion.
+* **Clean Frontmatter Updates:** New links are written safely in the background via Obsidian's `processFrontMatter` API—stored as a single wikilink string for one connection, and automatically formatted into a YAML list when adding more.
+* **Configurable Default Properties:** Define your preferred frontmatter keys for **Parent**, **Child**, and **Friend** links under **Settings → Related nodes**.
+
+> 📸 *[Suggested GIF: `images/compass-drag-and-create.gif` — Holding a node to summon the 3-way compass, snapping a preview curve onto a target node's gate, and releasing in open space to create a new note]*
+
+### 🎛 Floating Display Controls Popover
+
+* **Graph-Style Live Panel:** Click the sliders button in the top-right corner of the graph—or choose **Display controls…** from the background menu—to open a compact floating panel inspired by Obsidian's built-in Graph View.
+* **Real-Time Visual Tuning:** Adjust settings on the fly while watching the graph update immediately:
+  * **Max label length** slider (`0`–`60` characters)
+  * **Group preview** slider (`0` = category tags only, `1–9` items, or `All`)—automatically appears when **Collapse groups** is enabled
+  * Quick toggles for **Primary aliases**, **Colorful links**, **Collapse siblings**, **Collapse friends**, **Collapse groups**, and **Layout flow** (`Horizontal` / `Vertical`)
+
+> 📸 *[Suggested GIF: `images/display-controls-live.gif` — Opening the floating Display Controls panel and adjusting Max label length and Group preview sliders in real time]*
+
+### 🏷 Universal Tag Grouping & Category Pills
+
+* **Category Pills Across Quadrants:** Every tag group outside the center node now displays a color-matched `+/-` category pill showing the tag name and item count.
+* **Tags-Only Mode (`0` items):** Set **Visible items when group is collapsed** anywhere from `0` to `10`—setting it to `0` collapses entire groups down to clean category pills only for instant high-level overviews.
+
+### ⚡ Quick Background Context Menu (Desktop & Mobile)
+
+* **Instant Access Anywhere:** Right-click on desktop—or **long-press** on iPhone and iPad—anywhere on the empty graph background to toggle core view options or jump straight into **Display controls** and full plugin settings.
+
 
 ### 🧭 Organic Layout & Smart Space Utilization
 * **Four Semantic Quadrants:** Automatically organizes connections around your active center note into **Parents** (top), **Friends** (left), **Siblings** (right), and **Children** (bottom).
@@ -131,11 +163,9 @@ friends: [[Design System]]
 
 ## ⚡ Technical Architecture & Performance
 
-* **Zero-Database Memory Network:** Operates directly on Obsidian's internal in-memory metadata cache—no external database indexing, no disk polling, and instant updates as you navigate.
-* **Modern CSS Anchor & Flex Layout:** Built on responsive Flexbox columns and CSS Anchor Positioning with hardware-accelerated scrolling, touch-friendly hit targets for iOS, and dual-layer SVG portals for clean z-index separation.
-* **Low Memory & Battery Footprint:** String normalization and tag indexing happen once per note load, while debounced redraws and element recycling keep frame rates smooth even in large vaults.
-
-> 📖 Want to dive deeper into the data structures and rendering pipeline? Read the [Technical Description](./technical%20description.md)- needs updating.
+* **Zero-Database Memory Network:** Operates directly on Obsidian's internal in-memory metadata cache with single-pass string normalization and tag indexing—no external database, no disk polling, and a low memory footprint as you navigate.
+* **Custom JavaScript Layout Solver:** Instead of relying on rigid CSS grids, a dedicated layout engine (`SlotGridSolver`) calculates available viewport slots, column packing, scroll modes, and compact mobile badges dynamically in real time.
+* **Dual-Layer SVG Portals & Atomic Writes:** Uses hardware-accelerated scrolling, floating SVG overlay portals for expanded drawers, and Obsidian's background `processFrontMatter` API so new links are saved safely even while a note is open in the editor.
 
 ---
 
@@ -157,30 +187,23 @@ To protect sensitive notes, **Related Nodes** enforces two distinct filtering la
 
 ## 🔭 Roadmap & What's Next
 
-Development follows a clear, step-by-step progression:
-
-* [x] **Rich Interactive Controls:** Colorized lines and gates, expandable drawers, parent/friend collapse toggles, label truncation, and quick background context menus.
-* [ ] **Intelligent Area & Space Allocation:** Next up is making the larger quadrants even smarter—dynamically balancing and redistributing available screen space based on where your notes actually live.
-* [ ] **Deep Performance & Code Optimization:** Refining internal caching and rendering passes to make large-graph updates even faster and lighter.
-* [ ] **On-the-Fly Relationship Editing:** Add or modify parent, child, and friend links directly from node context menus.
-* [ ] **Inline Image Previews & Encrypted Block Support:** Decode linked image assets inline and add specialized handling for *Meld Encrypt* blocks.
+* [x] **Interactive Controls & Live Popover:** Colorized lines, expandable drawers, collapsible branches, category pills, and live display sliders.
+* [x] **On-the-Fly Graph Building:** Create notes and wire up parent, child, and friend links directly in the view via the 3-way direction compass.
+* [-] **Graphics Stabilization & Render Tuning:** Refining SVG line-drawing routines and transition smoothness for rock-solid frame rates across all viewports.
+* [-] **Inline Media & Encrypted Blocks:** Decoding linked image previews inline and adding support for encrypted note blocks.
 
 ---
 
-## 📰 Backstory
+## 📰 Story Behind the Plugin
 
-What started in spring 2026 as a personal experiment inspired by classic spatial outliners like *TheBrain* and *ExcaliBrain* has evolved into **Related Nodes**: a clean, native-feeling Obsidian extension built to blend seamlessly into any workflow—whether you use structured frontmatter hierarchies or organic daily notes.
+What started in spring 2026 as a personal experiment inspired by classic spatial outliners like *TheBrain* and *ExcaliBrain* has evolved over nearly a year of iterative building into **Related Nodes**: a clean, native-feeling Obsidian workspace where you can not only explore your vault, but actively create and connect new thoughts directly inside the graph on both desktop and iPhone.
 
 *Legacy note: If you previously used the early `myBrain` build, your settings migrate automatically to Related Nodes when both are installed.*
 
----
+## 🤝 Credits & Collaboration
 
-## 🤝 Acknowledgments
+* **Spatial Outliner Pioneers:** Inspired by classic associative graph tools and community plugins that champion visual thinking.
+* **Obsidian Platform:** Built on Obsidian's fast local-first metadata cache and plugin ecosystem.
+* **Human + AI Craftsmanship:** Reaching full in-graph node creation across desktop and iPhone would not have been possible without close collaboration with AI—combining iterative code generation with careful human curation, architecture decisions, and real-world testing.
 
-* **Harlan and the creators of TheBrain** for pioneering spatial associative knowledge graphs.
-* **Zsolt Viczián** for *ExcaliBrain* and inspiring the Obsidian community around structured visual thinking.
-* **Licat and Silver** for building Obsidian and its extensible local-first ecosystem.
-
----
-
-*Developed with passion by a healthcare worker who loves graphs and believes semantic structure should belong to everyone. If you find this plugin useful, consider starring the repository!*
+*Created by a healthcare worker who loves graphs. If this plugin helps your workflow, feel free to star the repository or share feedback!*

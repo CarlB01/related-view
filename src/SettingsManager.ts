@@ -22,7 +22,8 @@ export class SettingsManager {
   public ignoreNameFragments: string = '';
   public displayAliases: boolean = false;
   public groupsCollapsed: boolean = false;
-  public groupVisibleCount: number = 1; // 0 = kun kategori-tagger, 1..9 = antall synlige noder ved kollaps, 10 = vis alle
+  public groupVisibleCount: number = 1; // -1 = skjul alle kategori-piller, 0 = kun kategori-tagger, 1..9 = antall synlige noder, 10 = vis alle
+  public nodeFontFamily: string = "Arial Narrow";
   public siblingsCollapsed: boolean = false;
   public friendsCollapsed: boolean = false; 
   public colorful: boolean = true; 
@@ -60,8 +61,10 @@ export class SettingsManager {
     
     const rawVisible = Number(this.groupVisibleCount);
     this.groupVisibleCount = Number.isFinite(rawVisible)
-      ? Math.max(0, Math.min(10, Math.floor(rawVisible)))
+      ? Math.max(-1, Math.min(10, Math.floor(rawVisible)))
       : 1;
+
+    this.nodeFontFamily = (this.nodeFontFamily ?? "").trim();
 
     this.defaultParentProperty = (this.defaultParentProperty ?? "").trim();
     this.defaultChildProperty = (this.defaultChildProperty ?? "").trim();

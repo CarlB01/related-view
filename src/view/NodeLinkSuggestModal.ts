@@ -224,25 +224,28 @@ export class NodeLinkSuggestModal extends FuzzySuggestModal<NodeSuggestItem> {
     }
   }
 
-  override async onChooseItem(item: NodeSuggestItem): Promise<void> {
-    let targetFile: TFile | null = null;
+  override onChooseItem(item: NodeSuggestItem): void {
+    void (async () => {
+      let targetFile: TFile | null = null;
 
-    if (item.kind === "existing" && item.file) {
-      targetFile = item.file;
-    } else if (item.kind === "create") {
-      targetFile = await this.relationWriter.createOrGetNote(item.title, this.sourceFile);
-    }
+      if (item.kind === "existing" && item.file) {
+        targetFile = item.file;
+      } else if (item.kind === "create") {
+        targetFile = await this.relationWriter.createOrGetNote(item.title, this.sourceFile);
+      }
 
-    if (!targetFile) return;
+      if (!targetFile) return;
 
-    const linked = await this.relationWriter.addRelation(
-      this.sourceFile,
-      targetFile,
-      this.direction
-    );
+      const linked = await this.relationWriter.addRelation(
+        this.sourceFile,
+        targetFile,
+        this.direction
+      );
 
-    if (linked) {
-      this.onCompleted();
-    }
+      if (linked) {
+        this.onCompleted();
+      }
+    })();
   }
+
 }

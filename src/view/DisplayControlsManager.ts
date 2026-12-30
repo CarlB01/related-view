@@ -216,6 +216,7 @@ export class DisplayControlsManager {
 
     // 7. Live slider: Antall synlige noder når gruppe er kollapset (kun synlig når Collapse groups er aktiv)
     const formatGroupCountDesc = (val: number): string => {
+      if (val < 0) return "No pills";
       if (val === 0) return "0 (Tags only)";
       if (val >= 10) return "All";
       return `${val} ${val === 1 ? "item" : "items"}`;
@@ -226,11 +227,10 @@ export class DisplayControlsManager {
       .setDesc(formatGroupCountDesc(settings.groupVisibleCount));
 
     groupCountSetting.settingEl.addClass("rv-controls-slider-item");
-    groupCountSetting.settingEl.toggleClass("is-hidden", !settings.groupsCollapsed);
 
     groupCountSetting.addSlider((slider) =>
       slider
-        .setLimits(0, 10, 1)
+        .setLimits(-1, 10, 1)
         .setValue(settings.groupVisibleCount)
         .onChange(async (val) => {
           settings.groupVisibleCount = val;

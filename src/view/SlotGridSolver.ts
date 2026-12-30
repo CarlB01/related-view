@@ -133,9 +133,6 @@ export class SlotGridSolver {
     // 3. PLASSER SPOR HORISONTALT
     const leftStartCol = 0;
     const rightStartCol = activeSlots - rightSpan;
-    const upperStartCol = upperTakesTopFullWidth
-      ? Math.floor((activeSlots - upperSpan) / 2)
-      : leftSpan + Math.floor((Math.max(1, activeSlots - leftSpan - rightSpan) - upperSpan) / 2);
 
     const leftW = spanW(leftSpan);
     const rightW = spanW(rightSpan);

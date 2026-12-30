@@ -219,7 +219,7 @@ export class SettingTab extends PluginSettingTab {
           },
           {
             name: "Visible items when group is collapsed",
-            desc: "Number of nodes shown per tag group when collapsed (0 = category tags only, 10 = show all).",
+            desc: "Nodes shown per tag group when collapsed (-1 = hide category pills completely, 0 = category tags only, 10 = show all).",
             control: {
               type: "number",
               key: "groupVisibleCount",
@@ -269,6 +269,15 @@ export class SettingTab extends PluginSettingTab {
               placeholder: "500",
             },
           },
+          {
+            name: "Node font family",
+            desc: "Condensed fonts like 'Arial Narrow' (or 'Avenir Next Condensed' / 'Roboto Condensed') fit more text per column. Leave empty to use Obsidian's default interface font.",
+            control: {
+              type: "text",
+              key: "nodeFontFamily",
+              placeholder: "Default interface font",
+            },
+          },
         ],
       },
     ];
@@ -308,6 +317,7 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "defaultParentProperty",
       "defaultChildProperty",
       "defaultFriendProperty",
+      "nodeFontFamily",
     ]);
 
     if (key === "layoutFlowMode") {
@@ -319,9 +329,14 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       (settings as Record<string, unknown>)[key] = Boolean(value);
     } else if (numberKeys.has(key)) {
       const parsed = typeof value === "number" ? value : Number.parseInt(String(value ?? "0"), 10);
-      const clamped = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
-      (settings as Record<string, unknown>)[key] =
-        key === "groupVisibleCount" ? Math.min(10, clamped) : clamped;
+      if (key === "groupVisibleCount") {
+        (settings as Record<string, unknown>)[key] = Number.isFinite(parsed)
+          ? Math.max(-1, Math.min(10, Math.floor(parsed)))
+          : 1;
+      } else {
+        (settings as Record<string, unknown>)[key] =
+          Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+      }
     } else if (singlePropKeys.has(key)) {
       const str = typeof value === "string" ? value.trim() : "";
       (settings as Record<string, unknown>)[key] = str;

@@ -11,15 +11,13 @@ import { PopupManager } from "./PopupManager.js";
 import { HoverHighlightManager } from "./HoverHighlightManager.js";
 import { NetworkGraph } from "../data/NetworkGraph.js";
 import { Gate } from "../data/Gate.js";
-import { DrawerExpandManager, ExpandableAreaName } from "./DrawerExpandManager.js";
+import { DrawerExpandManager } from "./DrawerExpandManager.js";
 import { ContextMenuManager } from "./ContextMenuManager.js";
 import { ParentToggleManager } from "./ParentToggleManager.js";
 import { AreaKey, SlotGridSolver } from "./SlotGridSolver.js";
 import { DisplayControlsManager } from "./DisplayControlsManager.js";
 import { NodeRadialMenuManager } from "./NodeRadialMenuManager.js";
 import { RelationWriter } from "../data/RelationWriter.js";
-
-type QuadrantName = "center" | "upper" | "left" | "lower" | "right";
 
 export class AreaManager {
   containerEl: HTMLElement;
@@ -285,6 +283,12 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.drawerExpandManager.collapse();
     this.containerEl.empty();
     this.containerEl.className = `view-content ${RV.CONTAINER}`;
+    const customFont = this.plugin.settings.nodeFontFamily;
+    this.containerEl.setCssProps({
+      "--rv-node-font": customFont.length > 0
+        ? `"${customFont.replace(/"/g, "")}", "Arial Narrow", -apple-system-condensed, var(--font-interface), sans-serif`
+        : "var(--font-interface)",
+    });
 
     const fragment = createFragment();
     this.center = fragment.createDiv({ cls: RV.AREA_CENTER });
@@ -558,7 +562,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
 
       for (const group of groupedData) {
         // Alle grupper utenfor center får kategori-pille
-        const hasCategoryPill = !isCenter && group.notes.length > 0;
+        const hasCategoryPill = !isCenter && visibleCount >= 0 && group.notes.length > 0;
         const isCollapsedAtStart = hasCategoryPill && startsClosed && group.notes.length > visibleCount;
 
         group.notes.forEach((node, index) => {

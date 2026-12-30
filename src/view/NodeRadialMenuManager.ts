@@ -584,7 +584,7 @@ export class NodeRadialMenuManager {
   private findNodeUnderPoint(clientX: number, clientY: number): HTMLElement | null {
     const elements = document.elementsFromPoint(clientX, clientY);
     for (const el of elements) {
-      if (!(el instanceof HTMLElement)) continue;
+      if (!el.instanceOf(HTMLElement)) continue;
       const item = el.closest<HTMLElement>(`.${RV.ITEM}`);
       if (item && this.isInsideGraphOrPortal(item)) {
         return item;
@@ -710,17 +710,20 @@ export class NodeRadialMenuManager {
       text: `Link ${dirText}`,
       attr: { type: "button" },
     });
-    confirmBtn.addEventListener("click", async () => {
-      this.closeAll();
-      const ok = await this.relationWriter.addRelation(
-        sourceFile,
-        targetFile,
-        direction
-      );
-      if (ok) {
-        this.triggerHaptic(15);
-        this.onGraphMutated();
-      }
+    
+    confirmBtn.addEventListener("click", () => {
+      void (async () => {
+        this.closeAll();
+        const ok = await this.relationWriter.addRelation(
+          sourceFile,
+          targetFile,
+          direction
+        );
+        if (ok) {
+          this.triggerHaptic(15);
+          this.onGraphMutated();
+        }
+      })();
     });
 
     this.confirmPopoverEl = pop;

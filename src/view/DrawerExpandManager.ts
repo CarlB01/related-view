@@ -283,6 +283,11 @@ export class DrawerExpandManager {
     portal.style.left = `${portalLeft}px`; // <-- HER!
     portal.style.maxHeight = `${maxAvailableH}px`;
 
+    const inheritedNodeFont = this.containerEl.style.getPropertyValue("--rv-node-font");
+    if (inheritedNodeFont) {
+      portal.setCssProps({ "--rv-node-font": inheritedNodeFont });
+    }
+    
     portal.addEventListener("mouseover", (event: MouseEvent) => {
       const target = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(`.${RV.ITEM}`) : null;
       const notePath = target?.getAttribute("data-note-path") ?? null;

@@ -374,6 +374,7 @@
     overflow: visible; 
     cursor: default;
     min-width: 0;
+    font-family: var(--rv-node-font, var(--font-interface));
     font-size: var(--rv-font-size); 
 
     background-color: color-mix(in srgb, var(--rv-bg), transparent var(--rv-item-transparency));
