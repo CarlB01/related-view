@@ -1,5 +1,5 @@
 import RelatedViewPlugin from '../main.js';
-import { HoverPopover, TFile, WorkspaceLeaf, HoverParent, MarkdownView, FileView, Platform, ItemView, App, EventRef } from 'obsidian';
+import { HoverPopover, TFile, WorkspaceLeaf, HoverParent, MarkdownView, FileView, Platform, ItemView, App, EventRef, ViewStateResult, Notice } from 'obsidian';
 import { AreaManager } from './AreaManager.js';
 import { RV } from '../utils/constants.js';
 import { ExternalFeederScanner } from '../ExternalFeeder.js';
@@ -9,7 +9,7 @@ import { ViewFileResolver } from '../utils/ViewFileResolver.js';
 import { ViewLifecycleManager } from './ViewLifecycleManager.js';
 import { ViewLinkHandler } from './ViewLinkHandler.js';
 
-export class RelatedView extends ItemView implements HoverParent {
+export class RelatedView extends FileView implements HoverParent {
   private plugin: RelatedViewPlugin;
   public app: App;
   public areaManager!: AreaManager;
@@ -34,7 +34,8 @@ export class RelatedView extends ItemView implements HoverParent {
   public getDisplayText(): string { return RV.DISPLAY_TEXT; }
   public getViewType(): string { return RV.VIEW_TYPE; }
   override getIcon(): string { return RV.ICON; } 
-  
+  public override navigation: boolean = true;
+
   constructor(leaf: WorkspaceLeaf, plugin: RelatedViewPlugin) {
     super(leaf);
     this.plugin = plugin;
@@ -46,6 +47,57 @@ export class RelatedView extends ItemView implements HoverParent {
     this.linkHandler = new ViewLinkHandler(this);
   }
   
+  override canAcceptExtension(extension: string): boolean {
+    return extension === "md" || extension === "mdenc";
+  }
+
+  override async onLoadFile(file: TFile): Promise<void> {
+    await super.onLoadFile(file);
+    if (this.isSuspended || !this.isFullyStarted) return;
+    if (file.path !== this.currentFilePath) {
+      this.onFileChange(file);
+    }
+  }
+
+  override getState(): Record<string, unknown> {
+    return {
+      file: this.currentFilePath || this.file?.path || "",
+    };
+  }
+
+  override async setState(
+    state: unknown,
+    _result: ViewStateResult
+  ): Promise<void> {
+    let filePath = "";
+    if (state && typeof state === "object") {
+      const s = state as Record<string, unknown>;
+      if (typeof s.file === "string") {
+        filePath = s.file;
+      } else if (
+        s.state &&
+        typeof s.state === "object" &&
+        typeof (s.state as Record<string, unknown>).file === "string"
+      ) {
+        filePath = (s.state as Record<string, unknown>).file as string;
+      }
+    }
+
+    if (filePath) {
+      const targetFile = this.fileResolver.getFile(filePath);
+      if (targetFile) {
+        this.isFullyStarted = true;
+        this.wasPanelHidden = false;
+        this.onFileChange(targetFile);
+
+        // Hvis grafen bor i sidepanelet, oppdater også notatet i hovedvinduet når vi blar i graf-historikken
+        if (!this.isInMainSplit()) {
+          void this.openLinkInAdjacentPane(filePath);
+        }
+      }
+    }
+  }
+
   override onResize(): void {
     super.onResize();
 
@@ -139,6 +191,7 @@ export class RelatedView extends ItemView implements HoverParent {
   public onFileChange(file: TFile | null): void {
     if (!file || this.isSuspended || !this.isFullyStarted) return;
     this.currentFilePath = file.path; 
+    this.file = file;
     this.plugin.networkGraph.update(file);
   }
 
@@ -171,26 +224,54 @@ export class RelatedView extends ItemView implements HoverParent {
     if (!selectedFile) return;
 
     const currentCenter = this.plugin.networkGraph.centerNote;
-    if (currentCenter && currentCenter.path === selectedFile.path) {      
-      if (this.areaManager) this.areaManager.requestRedraw(); 
-      return; 
+    if (currentCenter && currentCenter.path === selectedFile.path) {
+      if (this.areaManager) this.areaManager.requestRedraw();
+      return;
     }
 
     this.clearTouchHoverState();
 
+    const prevPath = this.currentFilePath || this.file?.path || "";
+
     // 1. Lås ny senter-fil og oppdater grafen FØRST
     this.onFileChange(selectedFile);
 
-    // 2. Når grafen er i fullskjerm (hovedvinduet), forblir vi i grafen uten å åpne notatet over den!
-    //    (Notatet åpnes først når brukeren krymper tilbake til sidepanelet.)
+    // 2. Oppdater visningens tilstand til den nye filen
+    await this.leaf.setViewState({
+      type: RV.VIEW_TYPE,
+      active: true,
+      state: { file: selectedFile.path },
+    });
+
+    // 3. Push et komplett HistoryEntry-objekt ({ state: ViewState, title, icon })
+    //    slik at leaf.history.back() beholder type="related-view" OG sender { file: prevPath } til setState()
+    if (prevPath && prevPath !== selectedFile.path) {
+      const leafAny = this.leaf as unknown as {
+        history?: {
+          pushState?: (entry: Record<string, unknown>) => void;
+        };
+      };
+
+      const prevTitle = prevPath.replace(/\.md$/i, "").split("/").pop() ?? prevPath;
+      leafAny.history?.pushState?.({
+        state: {
+          type: RV.VIEW_TYPE,
+          state: { file: prevPath },
+        },
+        title: prevTitle,
+        icon: RV.ICON,
+      });
+    }
+
+    // 4. Når grafen er i hovedvinduet (fullskjerm på mobil eller hoved-/popout-fane på desktop),
+    //    forblir vi i grafen uten å åpne notatet over den
     if (this.isInMainSplit()) {
       return;
     }
 
-    // 3. I sidepanelet: åpne filen i hovedvinduet og behold fokus på sidepanelet
+    // 5. I sidepanelet: åpne filen i hovedvinduet og behold fokus på sidepanelet
     await this.openLinkInAdjacentPane(path);
   }
-
   // #endregion
 
   // #region DEBOUNCE TARGET IMPLEMENTATIONS
@@ -503,8 +584,10 @@ export class RelatedView extends ItemView implements HoverParent {
       await newMainLeaf.setViewState({
         type: RV.VIEW_TYPE,
         active: true,
+        state: centerFile ? { file: centerFile.path } : {},
       });
       await workspace.revealLeaf(newMainLeaf);
+
 
       // 2. Lukk og rydd opp sidepanel-fanen etterpå
       sideGraphLeaf.detach();
