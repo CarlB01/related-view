@@ -55,10 +55,21 @@ export class NodeRadialMenuManager {
     this.onGraphMutated = onGraphMutated;
   }
 
+  private get doc(): Document {
+    return this.containerEl.doc;
+  }
+
+  private get win(): Window {
+    return this.containerEl.win;
+  }
+
   public setup(): void {
+    const doc = this.doc;
+    const win = this.win;
+
     // 1. Hindre native <a href="app://..."> drag-boks inni grafen og i utvidet skuffe-portal
     this.plugin.registerDomEvent(
-      document,
+      doc,
       "dragstart",
       (event: DragEvent) => {
         if (event.shiftKey) return;
@@ -70,7 +81,7 @@ export class NodeRadialMenuManager {
       true
     );
 
-    // 2. MOBIL (iPhone / iPad) vs DESKTOP (Mac / PC)
+    // 2. MOBIL (iPhone / iPad) vs DESKTOP (Mac / PC – inkl. popout-vinduer)
     if (Platform.isMobile) {
       this.plugin.registerDomEvent(
         this.containerEl,
@@ -90,12 +101,10 @@ export class NodeRadialMenuManager {
 
           const nodeItem = this.findNodeItem(target);
           if (!nodeItem) {
-            // Trykk på bakgrunnen mens ringmeny er åpen -> lukk den
             if (this.session) this.closeAll();
             return;
           }
 
-          // Hvis en gammel ringmeny sto åpen, lukk den først
           if (this.session) {
             this.closeAll();
           }
@@ -109,7 +118,6 @@ export class NodeRadialMenuManager {
           this.pressStartX = event.clientX;
           this.pressStartY = event.clientY;
 
-          // Fest lyttere DIREKTE på nodeItem (på iOS går touchmove/touchend til start-elementet!)
           const cleanupItemListeners = () => {
             nodeItem.removeEventListener("touchmove", onItemTouchMove, true);
             nodeItem.removeEventListener("touchend", onItemTouchEnd, true);
@@ -187,7 +195,7 @@ export class NodeRadialMenuManager {
           nodeItem.addEventListener("pointermove", onItemPointerMove, { capture: true, passive: false });
           nodeItem.addEventListener("pointerup", onItemPointerUp, { capture: true, passive: false });
 
-          this.pressTimerId = window.setTimeout(() => {
+          this.pressTimerId = win.setTimeout(() => {
             this.pressTimerId = null;
             this.suppressClickUntil = Date.now() + 400;
             this.onTouchPreview?.(null);
@@ -196,10 +204,10 @@ export class NodeRadialMenuManager {
         },
         { passive: true }
       );
-    } else {  
-      // DESKTOP (Mac / PC): Den fungerende koden 100 % uendret
+    } else {
+      // DESKTOP (Mac / PC – bruker visningens eget doc og win for full popout-støtte)
       this.plugin.registerDomEvent(
-        document,
+        doc,
         "pointerdown",
         (event: PointerEvent) => {
           if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -221,7 +229,7 @@ export class NodeRadialMenuManager {
           this.pressStartX = event.clientX;
           this.pressStartY = event.clientY;
 
-          this.pressTimerId = window.setTimeout(() => {
+          this.pressTimerId = win.setTimeout(() => {
             this.pressTimerId = null;
             this.suppressClickUntil = Date.now() + 400;
             this.openCompassAt(nodeItem, this.pressStartX, this.pressStartY);
@@ -231,7 +239,7 @@ export class NodeRadialMenuManager {
       );
 
       this.plugin.registerDomEvent(
-        window,
+        win,
         "pointermove",
         (event: PointerEvent) => {
           if (event.pointerType === "mouse") {
@@ -252,7 +260,7 @@ export class NodeRadialMenuManager {
       );
 
       this.plugin.registerDomEvent(
-        window,
+        win,
         "pointerup",
         (event: PointerEvent) => {
           if (event.pointerType !== "mouse") return;
@@ -264,7 +272,7 @@ export class NodeRadialMenuManager {
       );
 
       this.plugin.registerDomEvent(
-        window,
+        win,
         "pointercancel",
         () => {
           this.cancelPressTimer();
@@ -278,7 +286,7 @@ export class NodeRadialMenuManager {
 
     // 3. Blokker utilsiktet lenke-åpning rett etter hold-og-dra (kun inni grafen og innen 400 ms)
     this.plugin.registerDomEvent(
-      document,
+      doc,
       "click",
       (event: MouseEvent) => {
         if (Date.now() > this.suppressClickUntil) return;
@@ -293,7 +301,7 @@ export class NodeRadialMenuManager {
     );
 
     // 4. Escape lukker alt
-    this.plugin.registerDomEvent(document, "keydown", (event: KeyboardEvent) => {
+    this.plugin.registerDomEvent(doc, "keydown", (event: KeyboardEvent) => {
       if (event.key === "Escape" && (this.session || this.confirmPopoverEl)) {
         this.closeAll();
       }
@@ -321,9 +329,9 @@ export class NodeRadialMenuManager {
   }
 
   private resolveEventElement(rawTarget: EventTarget | null): HTMLElement | null {
-    if (rawTarget instanceof HTMLElement) return rawTarget;
-    if (rawTarget instanceof Node && rawTarget.parentElement) {
-      return rawTarget.parentElement;
+    if (rawTarget instanceof Node) {
+      if (rawTarget.instanceOf(HTMLElement)) return rawTarget;
+      if (rawTarget.parentElement) return rawTarget.parentElement;
     }
     return null;
   }
@@ -374,10 +382,12 @@ export class NodeRadialMenuManager {
 
     this.closeAll();
 
-    const hostEl = Platform.isMobile ? this.containerEl : document.body;
+    const doc = this.doc;
+    const win = this.win;
+    const hostEl = Platform.isMobile ? this.containerEl : doc.body;
     const hostRect = Platform.isMobile
       ? this.containerEl.getBoundingClientRect()
-      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      : { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight };
 
     const pad = 48;
     const anchorX = Math.max(
@@ -400,7 +410,6 @@ export class NodeRadialMenuManager {
       hoveredTargetFile: null,
     };
 
-    // Gummistrikk-SVG-lag i viewporten (dekker både hovedgraf og utvidet skuffe-portal)
     const svgHost = hostEl.createDiv({
       cls: `${RV.CONTAINER} rv-radial-svg-host`,
     });
@@ -414,7 +423,6 @@ export class NodeRadialMenuManager {
     this.rubberSvgEl = svg;
     this.rubberPathEl = path;
 
-    // Retnings-siktemerke i viewporten
     const overlay = hostEl.createDiv({
       cls: `${RV.CONTAINER} rv-radial-compass`,
     });
@@ -455,17 +463,16 @@ export class NodeRadialMenuManager {
     const dy = clientY - this.session.anchorY;
     const dist = Math.hypot(dx, dy);
 
-    // 1. Lås retning ut fra vinkel så snart man drar minst 18px i en retning
     if (dist >= 18 && dist <= 80) {
       const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
       let nextDir: RelationDirection | null = null;
 
       if (angleDeg >= -135 && angleDeg < -45) {
-        nextDir = "parent"; // Opp
+        nextDir = "parent";
       } else if (angleDeg >= 45 && angleDeg < 135) {
-        nextDir = "child"; // Ned
+        nextDir = "child";
       } else if (angleDeg >= 135 || angleDeg < -135) {
-        nextDir = "friend"; // Venstre
+        nextDir = "friend";
       }
 
       if (nextDir && nextDir !== this.session.selectedDirection) {
@@ -473,7 +480,6 @@ export class NodeRadialMenuManager {
       }
     }
 
-    // 2. Sjekk om pekeren/fingeren holdes over en annen node i grafen eller portalen
     if (this.session.selectedDirection && dist > 30) {
       const targetItem = this.findNodeUnderPoint(clientX, clientY);
       if (targetItem && targetItem !== this.session.sourceItemEl) {
@@ -494,7 +500,6 @@ export class NodeRadialMenuManager {
       this.clearTargetHighlight();
     }
 
-    // 3. Tegn gummistrikk-linje + magnetisk snap og lys på mål-porten (gate)
     if (this.session.selectedDirection && this.rubberPathEl) {
       const hostRect = Platform.isMobile
         ? this.containerEl.getBoundingClientRect()
@@ -582,7 +587,7 @@ export class NodeRadialMenuManager {
   }
 
   private findNodeUnderPoint(clientX: number, clientY: number): HTMLElement | null {
-    const elements = document.elementsFromPoint(clientX, clientY);
+    const elements = this.doc.elementsFromPoint(clientX, clientY);
     for (const el of elements) {
       if (!el.instanceOf(HTMLElement)) continue;
       const item = el.closest<HTMLElement>(`.${RV.ITEM}`);
@@ -591,7 +596,6 @@ export class NodeRadialMenuManager {
       }
     }
 
-    // iOS fallback: sjekk direkte mot getBoundingClientRect() på synlige noder i grafen
     const allItems = this.containerEl.querySelectorAll<HTMLElement>(`.${RV.ITEM}`);
     for (const item of allItems) {
       if (item.classList.contains("hidden") || item.classList.contains("is-group-header-only")) {
@@ -601,7 +605,6 @@ export class NodeRadialMenuManager {
       const rect = targetBox.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
 
-      // Gi en liten, behagelig finger-margin (6px) rundt noden på touch
       const pad = 6;
       if (
         clientX >= rect.left - pad &&
@@ -673,10 +676,12 @@ export class NodeRadialMenuManager {
   ): void {
     this.closeAll();
 
-    const hostEl = Platform.isMobile ? this.containerEl : document.body;
+    const doc = this.doc;
+    const win = this.win;
+    const hostEl = Platform.isMobile ? this.containerEl : doc.body;
     const hostRect = Platform.isMobile
       ? this.containerEl.getBoundingClientRect()
-      : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      : { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight };
 
     const pop = hostEl.createDiv({
       cls: `${RV.CONTAINER} rv-radial-confirm-popover`,
@@ -710,7 +715,7 @@ export class NodeRadialMenuManager {
       text: `Link ${dirText}`,
       attr: { type: "button" },
     });
-    
+
     confirmBtn.addEventListener("click", () => {
       void (async () => {
         this.closeAll();
@@ -730,8 +735,8 @@ export class NodeRadialMenuManager {
 
     const popRect = pop.getBoundingClientRect();
     const margin = 8;
-    const maxLeft = Math.max(margin, window.innerWidth - popRect.width - margin);
-    const maxTop = Math.max(margin, window.innerHeight - popRect.height - margin);
+    const maxLeft = Math.max(margin, win.innerWidth - popRect.width - margin);
+    const maxTop = Math.max(margin, win.innerHeight - popRect.height - margin);
 
     const safeLeft = Math.max(
       margin,
@@ -741,7 +746,7 @@ export class NodeRadialMenuManager {
       margin,
       Math.min(maxTop, clientY - hostRect.top - popRect.height - 12)
     );
-    
+
     pop.style.left = `${safeLeft}px`;
     pop.style.top = `${safeTop}px`;
   }
@@ -761,7 +766,7 @@ export class NodeRadialMenuManager {
 
   private cancelPressTimer(): void {
     if (this.pressTimerId !== null) {
-      window.clearTimeout(this.pressTimerId);
+      this.win.clearTimeout(this.pressTimerId);
       this.pressTimerId = null;
     }
   }

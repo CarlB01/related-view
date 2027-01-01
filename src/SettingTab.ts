@@ -210,16 +210,8 @@ export class SettingTab extends PluginSettingTab {
             },
           },
           {
-            name: "Collapse large node groups as default",
-            desc: "Automatically toggle larger grouped clusters into compact expanded button layers.",
-            control: {
-              type: "toggle",
-              key: "groupsCollapsed",
-            },
-          },
-          {
-            name: "Visible items when group is collapsed",
-            desc: "Nodes shown per tag group when collapsed (-1 = hide category pills completely, 0 = category tags only, 10 = show all).",
+            name: "Visible items per tag group",
+            desc: "Controls tag grouping across quadrants (-1 = hide category pills completely, 0 = category tags only, 1–9 = items shown before expanding, 10 = show all).",
             control: {
               type: "number",
               key: "groupVisibleCount",
@@ -270,12 +262,11 @@ export class SettingTab extends PluginSettingTab {
             },
           },
           {
-            name: "Node font family",
-            desc: "Condensed fonts like 'Arial Narrow' (or 'Avenir Next Condensed' / 'Roboto Condensed') fit more text per column. Leave empty to use Obsidian's default interface font.",
+            name: "Condensed node font",
+            desc: "Use a narrow system font (such as Arial Narrow on desktop or Avenir Next Condensed on iOS) to fit more text per column. Turn off to use your default theme font.",
             control: {
-              type: "text",
-              key: "nodeFontFamily",
-              placeholder: "Default interface font",
+              type: "toggle",
+              key: "useCondensedFont",
             },
           },
         ],
@@ -300,10 +291,10 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
 
     const toggleKeys = new Set([
       "displayAliases",
-      "groupsCollapsed",
       "siblingsCollapsed",
       "friendsCollapsed",
       "colorful",
+      "useCondensedFont",
       "showInFileMenu", 
     ]);
 
@@ -317,7 +308,6 @@ override async setControlValue(key: string, value: unknown): Promise<void> {
       "defaultParentProperty",
       "defaultChildProperty",
       "defaultFriendProperty",
-      "nodeFontFamily",
     ]);
 
     if (key === "layoutFlowMode") {

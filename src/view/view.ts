@@ -28,6 +28,8 @@ export class RelatedView extends ItemView implements HoverParent {
   public isFullyStarted: boolean = false;
   public isSuspended: boolean = false;
   private wasPanelHidden: boolean = true;
+  private isTogglingFullscreen = false;
+  private lastKnownViewportWidth = window.innerWidth;
 
   public getDisplayText(): string { return RV.DISPLAY_TEXT; }
   public getViewType(): string { return RV.VIEW_TYPE; }
@@ -46,23 +48,38 @@ export class RelatedView extends ItemView implements HoverParent {
   
   override onResize(): void {
     super.onResize();
+
+    const currentW = window.innerWidth;
+    const crossedIntoTabletWidth =
+      this.lastKnownViewportWidth < 768 && currentW >= 768;
+    this.lastKnownViewportWidth = currentW;
+
+    if (Platform.isMobile && crossedIntoTabletWidth && this.isInMainSplit()) {
+      window.setTimeout(() => {
+        this.collapseLeftSidebarSafely();
+      }, 120);
+    }
+
     if (this.areaManager) this.areaManager.requestRedraw();
   }
 
   async onOpen(): Promise<void> {
     this.contentEl.empty();
     
-    this.areaManager = new AreaManager(this.plugin.networkGraph, this.contentEl, this.plugin);
+    this.areaManager = new AreaManager(
+      this.plugin.networkGraph,
+      this.contentEl,
+      this.plugin,
+      () => { void this.toggleMobileFullscreen(); },
+      () => this.isInMainSplit()
+    );
     this.areaManager.initiate();
 
-    this.registerWorkspaceLayoutChanges();
-    this.lifecycleManager.registerZoomObservers();
     this.registerHoverLinkSource();
-    this.setupDataReadyHandler(); 
-    this.setupMobileSafeguards();
+    this.registerAllViewListeners();
+    this.lifecycleManager.registerZoomObservers();
     this.lifecycleManager.setupVisibilityObserver(this.areaManager.containerEl);
     this.linkHandler.registerEvents(this.contentEl, this);
-    this.setupBackgroundTapClear();
   
     this.displayWelcome();
 
@@ -135,14 +152,18 @@ export class RelatedView extends ItemView implements HoverParent {
     this.wasPanelHidden = false;
 
     const activeFile: TFile | null = this.getMostRecentMarkdownFile();
-    if (activeFile) {
-      if (activeFile.path !== this.currentFilePath && this.areaManager?.containerEl) {
+    if (!activeFile) return;
+
+    // Tegn kun på nytt dersom filen har endret seg mens panelet var skjult,
+    // eller grafen aldri ble tegnet fordi bredden var 0.
+    if (activeFile.path !== this.currentFilePath || !this.areaManager?.hasRenderedGraph()) {
+      if (this.areaManager?.containerEl) {
         this.areaManager.containerEl.className = "view-content rv-container is-calculating";
       }
-      this.isFullyStarted = true; 
       this.onFileChange(activeFile);
+    } else {
+      this.areaManager.requestRedraw();
     }
-    void this.lifecycleManager.debouncedVisibilityResume();
   }
 
   public async handleLinkClick(path: string): Promise<void> {
@@ -157,10 +178,16 @@ export class RelatedView extends ItemView implements HoverParent {
 
     this.clearTouchHoverState();
 
-    // 1. Lås ny senter-fil og oppdater grafen FØRST (slik at active-leaf-change ikke overskriver den)
+    // 1. Lås ny senter-fil og oppdater grafen FØRST
     this.onFileChange(selectedFile);
 
-    // 2. Åpne filen i nabo-panelet etterpå
+    // 2. Når grafen er i fullskjerm (hovedvinduet), forblir vi i grafen uten å åpne notatet over den!
+    //    (Notatet åpnes først når brukeren krymper tilbake til sidepanelet.)
+    if (this.isInMainSplit()) {
+      return;
+    }
+
+    // 3. I sidepanelet: åpne filen i hovedvinduet og behold fokus på sidepanelet
     await this.openLinkInAdjacentPane(path);
   }
 
@@ -170,8 +197,10 @@ export class RelatedView extends ItemView implements HoverParent {
   public executeActiveLeafChange(): void {
     if (this.isSuspended || !this.isFullyStarted) return;
 
-    const activeFile: TFile | null = this.app.workspace.getActiveFile();
-    if (!activeFile) return;
+    const activeFile: TFile | null =
+      this.app.workspace.getActiveFile() ?? this.getMostRecentMarkdownFile();
+
+      if (!activeFile) return;
 
     if (activeFile.path.endsWith(".mdenc")) {
       const virtualCache = ExternalFeederScanner.scanActiveView(this.app);
@@ -199,8 +228,13 @@ export class RelatedView extends ItemView implements HoverParent {
     const activeFile = this.getMostRecentMarkdownFile();
     if (!activeFile) return;
 
-    this.onFileChange(activeFile);
-    window.requestAnimationFrame(() => { if (this.areaManager) this.areaManager.requestRedraw(); });
+    if (activeFile.path !== this.currentFilePath || !this.areaManager?.hasRenderedGraph()) {
+      this.onFileChange(activeFile);
+    } else {
+      window.requestAnimationFrame(() => {
+        this.areaManager?.requestRedraw();
+      });
+    }
   }
 
   public executeLayoutRefresh(): void { if (this.areaManager) this.areaManager.requestRedraw(); }
@@ -216,16 +250,15 @@ export class RelatedView extends ItemView implements HoverParent {
 
   private restoreDomAfterSuspend(): void {
     if (!this.isDomSuspended || !this.contentEl) return;
-    this.areaManager = new AreaManager(this.plugin.networkGraph, this.contentEl, this.plugin);
+    this.areaManager = new AreaManager(
+      this.plugin.networkGraph,
+      this.contentEl,
+      this.plugin,
+      () => { void this.toggleMobileFullscreen(); },
+      () => this.isInMainSplit()
+    );
     this.areaManager.initiate();
     this.isDomSuspended = false;
-  }
-
-  private registerWorkspaceLayoutChanges(): void {
-    this.registerEvent(this.app.workspace.on('layout-change', () => {
-      if (this.isSuspended || !this.isFullyStarted) return;
-      this.lifecycleManager.debouncedLayout();
-    }));
   }
 
   private registerHoverLinkSource(): void {
@@ -233,53 +266,80 @@ export class RelatedView extends ItemView implements HoverParent {
   }
 
   /**
-   * Multiview Isolation Bus: Captures central data-ready broadcasts from NetworkGraph.
-   * Uses a safe double-casting layout pattern to bypass strict index-signature validation boundaries.
+   * Samler alle workspace-, navigasjons-, graf- og mobil-lyttere for RelatedView på ett sted.
    */
-  private setupDataReadyHandler(): void {
-    interface GraphDataReadyBus { 
-      on(name: "graph:data-ready", callback: (cleanedPath: unknown) => void): EventRef; 
-    }
+  private registerAllViewListeners(): void {
+    // 1. FILE-OPEN: Direkte filåpning i arbeidsområdet
+    this.registerEvent(
+      this.app.workspace.on("file-open", (file: TFile | null) => {
+        if (this.isSuspended || !this.isFullyStarted || !file) return;
+        if (file.path !== this.currentFilePath) {
+          this.onFileChange(file);
+        }
+      })
+    );
 
-    // Vi tvinger den trygt via 'unknown' først for å tilfredsstille kompilatorens strenge overlap-sjekk
-    const workspaceBus = (this.app.workspace as unknown) as Partial<GraphDataReadyBus>;
-    
+    // 2. ACTIVE-LEAF-CHANGE: Fanebytte og frem/tilbake-historikk (← / →)
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", () => {
+        if (this.isSuspended || !this.isFullyStarted) return;
+        this.lifecycleManager.debouncedActiveLeaf();
+      })
+    );
+
+    // 3. LAYOUT-CHANGE: Endringer i paneloppsett og historikk-gjenoppretting på mobil
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        if (this.isSuspended || !this.isFullyStarted) return;
+        this.lifecycleManager.debouncedActiveLeaf();
+        this.lifecycleManager.debouncedLayout();
+      })
+    );
+
+    // 4. GRAPH:DATA-READY: Tegner grafen på nytt når NetworkGraph er ferdig indeksert
+    interface GraphDataReadyBus {
+      on(name: "graph:data-ready", callback: (cleanedPath: unknown) => void): EventRef;
+    }
+    const workspaceBus = this.app.workspace as unknown as Partial<GraphDataReadyBus>;
     if (workspaceBus.on) {
       this.registerEvent(
         workspaceBus.on("graph:data-ready", (cleanedPath: unknown) => {
-          if (typeof cleanedPath === "string") {
-            const activeFile = this.app.workspace.getActiveFile();
-            if (activeFile && activeFile.path === cleanedPath) {
-              this.currentFilePath = activeFile.path;
-              if (this.areaManager) this.areaManager.renderGraph();
-            }
+          if (typeof cleanedPath === "string" && cleanedPath === this.currentFilePath) {
+            if (this.areaManager) this.areaManager.renderGraph();
           }
         })
       );
     }
-  }
 
-  private setupMobileSafeguards(): void {
-    if (!Platform.isMobile || !this.areaManager?.containerEl) return;
-    const leftSplit = this.areaManager.containerEl.closest<HTMLElement>(".mod-left-split");
-    if (leftSplit) {
-      this.registerDomEvent(leftSplit, 'transitionend', (e: TransitionEvent) => {
-        if ((e.propertyName === 'transform' || e.propertyName === 'width') && this.areaManager) {
-          this.areaManager.requestRedraw(); 
+    // 5. MOBILE SPLIT TRANSITION: Tegner linjer på nytt når venstre skuffe glir inn/ut på iOS
+    if (Platform.isMobile && this.areaManager?.containerEl) {
+      const leftSplit = this.areaManager.containerEl.closest<HTMLElement>(".mod-left-split");
+      if (leftSplit) {
+        this.registerDomEvent(leftSplit, "transitionend", (e: TransitionEvent) => {
+          if ((e.propertyName === "transform" || e.propertyName === "width") && this.areaManager) {
+            this.areaManager.requestRedraw();
+          }
+        });
+      }
+    }
+
+    // 6. ORIENTATIONCHANGE: Rotasjon mellom stående og liggende på iPhone/iPad
+    if (Platform.isMobile) {
+      this.registerDomEvent(window, "orientationchange", () => {
+        if (!this.isSuspended) {
+          this.lifecycleManager.debouncedOrientation();
         }
       });
     }
-    this.registerDomEvent(window, 'orientationchange', () => {
-      if (!this.isSuspended) this.lifecycleManager.debouncedOrientation();
-    });
-  }
 
-  private setupBackgroundTapClear(): void {
-    this.contentEl.on('click', '*', (event: MouseEvent) => {
+    // 7. MOBILE BACKGROUND TAP: Fjern aktiv node-glød ved trykk på tom bakgrunn
+    this.contentEl.on("click", "*", (event: MouseEvent) => {
       if (!Platform.isMobile || !event.target) return;
       const rawTarget = event.target as HTMLElement;
-      if (!rawTarget.closest(`.${RV.A}`) && !rawTarget.closest('.rv-plusminus')) {
-        if (!this.isSuspended && this.isFullyStarted) this.clearTouchHoverState();
+      if (!rawTarget.closest(`.${RV.A}`) && !rawTarget.closest(".rv-plusminus")) {
+        if (!this.isSuspended && this.isFullyStarted) {
+          this.clearTouchHoverState();
+        }
       }
     });
   }
@@ -359,6 +419,106 @@ export class RelatedView extends ItemView implements HoverParent {
     }
   }
 
+  public isInMainSplit(): boolean {
+    return this.leaf.getRoot() === this.app.workspace.rootSplit;
+  }
+
+  public async toggleMobileFullscreen(): Promise<void> {
+    if (this.isTogglingFullscreen) return;
+    this.isTogglingFullscreen = true;
+
+    try {
+      const { workspace } = this.app;
+      const rootSplit = workspace.rootSplit;
+      const centerFile =
+        this.plugin.networkGraph.centerNote?.file ?? this.getMostRecentMarkdownFile();
+
+      // A. KRYMP TILBAKE TIL VENSTRE SIDEPANEL
+      if (this.isInMainSplit()) {
+        const mainGraphLeaf = this.leaf;
+
+        // 1. Sørg for at det siste senternotatet er åpent og aktivt i hovedområdet (rootSplit)
+        if (centerFile) {
+          let mdLeaf: WorkspaceLeaf | null = null;
+          workspace.iterateAllLeaves((leaf) => {
+            if (
+              !mdLeaf &&
+              leaf !== mainGraphLeaf &&
+              leaf.getRoot() === rootSplit &&
+              leaf.view instanceof MarkdownView &&
+              leaf.view.file?.path === centerFile.path
+            ) {
+              mdLeaf = leaf;
+            }
+          });
+          if (!mdLeaf) {
+            workspace.iterateAllLeaves((leaf) => {
+              if (
+                !mdLeaf &&
+                leaf !== mainGraphLeaf &&
+                leaf.getRoot() === rootSplit &&
+                ["markdown", "empty"].includes(leaf.view.getViewType())
+              ) {
+                mdLeaf = leaf;
+              }
+            });
+          }
+          if (!mdLeaf) {
+            mdLeaf = workspace.getLeaf("tab");
+          }
+          await mdLeaf.openFile(centerFile);
+          await workspace.revealLeaf(mdLeaf);
+        }
+
+        // 2. Lukk fullskjerm-fanen i hovedområdet FØRST
+        mainGraphLeaf.detach();
+
+        // 3. Opprett en ny fane direkte i venstre sidepanel og åpne sidepanelet
+        const sideLeaf =
+          workspace.getLeftLeaf(false) ??
+          (await workspace.ensureSideLeaf(RV.VIEW_TYPE, "left", {
+            active: true,
+            reveal: true,
+          }));
+
+        await sideLeaf.setViewState({
+          type: RV.VIEW_TYPE,
+          active: true,
+        });
+
+        workspace.leftSplit?.expand();
+        await workspace.revealLeaf(sideLeaf);
+
+        if (centerFile && sideLeaf.view instanceof RelatedView) {
+          sideLeaf.view.onFileChange(centerFile);
+        }
+        return;
+      }
+
+      // B. UTVID TIL FULLSKJERM I HOVEDVINDUET
+      const sideGraphLeaf = this.leaf;
+
+      // 1. Opprett og fokuser grafen i en fane i hovedvinduet (rootSplit) FØRST
+      const newMainLeaf = workspace.getLeaf("tab");
+      await newMainLeaf.setViewState({
+        type: RV.VIEW_TYPE,
+        active: true,
+      });
+      await workspace.revealLeaf(newMainLeaf);
+
+      // 2. Lukk og rydd opp sidepanel-fanen etterpå
+      sideGraphLeaf.detach();
+
+      // 3. Skjul venstre sidepanel (inkl. fastlåst/bredt sidepanel på iPad & bred iPhone)
+      if (centerFile && newMainLeaf.view instanceof RelatedView) {
+        newMainLeaf.view.onFileChange(centerFile);
+        newMainLeaf.view.collapseLeftSidebarSafely();
+      }
+
+    } finally {
+      this.isTogglingFullscreen = false;
+    }
+  }
 
   /**
    * Extracts the most recently focused active markdown document instance from workspace layout maps.
@@ -399,5 +559,40 @@ export class RelatedView extends ItemView implements HoverParent {
       this.areaManager.clearTransientHoverState();
     }
   }
+
+  private collapseLeftSidebarSafely(): void {
+    const leftSplit = this.app.workspace.leftSplit as
+      | (typeof this.app.workspace.leftSplit & {
+          collapsed?: boolean;
+          containerEl?: HTMLElement;
+        })
+      | null;
+    if (!leftSplit) return;
+
+    leftSplit.collapse();
+
+    const drawerEl =
+      leftSplit.containerEl ??
+      document.querySelector<HTMLElement>(".workspace-drawer.mod-left, .mod-left-split");
+
+    if (drawerEl) {
+      const rect = drawerEl.getBoundingClientRect();
+      // På mobil er et skjult sidepanel skjøvet utenfor venstre kant (rect.right <= 0),
+      // selv om rect.width fortsatt er > 0. Kaller kun toggle dersom det faktisk stikker inn på skjermen!
+      const isActuallyOnScreen =
+        rect.width > 20 &&
+        rect.right > 10 &&
+        !drawerEl.classList.contains("is-collapsed") &&
+        !drawerEl.classList.contains("mod-collapsed");
+
+      if (isActuallyOnScreen && leftSplit.collapsed === false) {
+        const appWithCommands = this.app as unknown as {
+          commands?: { executeCommandById(id: string): boolean };
+        };
+        appWithCommands.commands?.executeCommandById("app:toggle-left-sidebar");
+      }
+    }
+  }
+
   // #endregion
 }

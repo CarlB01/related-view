@@ -59,20 +59,7 @@ export default class RelatedViewPlugin extends Plugin {
   }
 
   private registerGlobalEvents(): void {
-    // A. FILE OPEN INTERCEPTOR
-    this.registerEvent(
-      this.app.workspace.on('file-open', (file: TFile | null) => {
-        if (this.appPaused || !file) return;
-
-        this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
-          if (leaf.view instanceof RelatedView) {
-            leaf.view.onFileChange(file);
-          }
-        });
-      })
-    );
-
-    // B. VAULT RENAME INTERCEPTOR
+    // 1. VAULT RENAME INTERCEPTOR
     this.registerEvent(
       this.app.vault.on('rename', (file: TAbstractFile, oldPath: string) => {
         if (this.appPaused || !(file instanceof TFile)) return;
@@ -98,7 +85,7 @@ export default class RelatedViewPlugin extends Plugin {
       })
     );
 
-    // C. METADATA RESOLVE INTERCEPTOR
+    // 2. METADATA RESOLVE INTERCEPTOR
     const debouncedGraphUpdate: Debouncer<[], void> = debounce(() => {
       const activeNow: TFile | null = this.app.workspace.getActiveFile();
       if (activeNow) {
@@ -123,7 +110,7 @@ export default class RelatedViewPlugin extends Plugin {
       })
     );
     
-    // D. REGISTER THE REACTIVE CONTROLTOWER EVENT + JIT COLOR UPDATE FOR SCL v1.0.0
+    // 3. REACTIVE METADATA & JIT COLOR UPDATE FOR SCL
     const debouncedRefresh: Debouncer<[], void> = debounce(() => {
       const activeFile: TFile | null = this.app.workspace.getActiveFile();
       if (activeFile) {
@@ -134,8 +121,6 @@ export default class RelatedViewPlugin extends Plugin {
     this.registerEvent(
       this.app.metadataCache.on('changed', (file: TFile) => {
         if (this.networkGraph.isFileRelevantToCurrentGraph(file)) {
-          // JIT SCL v1.0.0 Trigger: Hvis filen endres i bakgrunnen av SCL, ber vi bare AreaManager 
-          // oppdatere eksisterende linjefarger umiddelbart i stedet for full render, for maksimal ytelse.
           this.app.workspace.getLeavesOfType(RV.VIEW_TYPE).forEach((leaf: WorkspaceLeaf) => {
             if (leaf.view instanceof RelatedView && leaf.view.areaManager) {
               leaf.view.areaManager.requestRedraw();
@@ -146,7 +131,7 @@ export default class RelatedViewPlugin extends Plugin {
       })
     );
 
-    // E. LISTEN FOR LIVE RULE/COLOR UPDATES FROM RE-SUPERCHARGED LINKS
+    // 4. LIVE RULE/COLOR UPDATES FROM RE-SUPERCHARGED LINKS
     this.registerEvent(
       this.app.workspace.on("resupercharged-links:rules-changed" as "quit", () => {
         if (this.appPaused) return;
@@ -158,7 +143,7 @@ export default class RelatedViewPlugin extends Plugin {
       })
     );
 
-        // F. FILE & NOTE MENU INTERCEPTOR (Optional via Advanced Settings)
+    // 5. FILE & NOTE MENU INTERCEPTOR
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (!this.settings.showInFileMenu) return;
@@ -175,7 +160,6 @@ export default class RelatedViewPlugin extends Plugin {
         );
       })
     );
-
   }
 
   private registerAppLifecycleEvents(): void {

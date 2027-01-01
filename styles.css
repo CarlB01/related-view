@@ -5,6 +5,7 @@
 /* 1cqw - container query width = 1 % of container width. */
 /* 1em - 1 x font size */
 .rv-container {
+  --rv-font-narrow-fallback: "Arial Narrow", "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, var(--font-interface), sans-serif;
   --rv-locked-col-width: clamp(4.5em, 24cqw, 11em);
   --rv-col-gap: clamp(0em, 1cqw, 0.35em);
   --rv-edge-gap: 0.35em;
@@ -374,7 +375,7 @@
     overflow: visible; 
     cursor: default;
     min-width: 0;
-    font-family: var(--rv-node-font, var(--font-interface));
+    font-family: var(--rv-node-font, var(--rv-font-narrow-fallback));
     font-size: var(--rv-font-size); 
 
     background-color: color-mix(in srgb, var(--rv-bg), transparent var(--rv-item-transparency));
@@ -581,7 +582,8 @@
     width: 1.5em;
     height: 1.5em;
     border-radius: 50%;
-    border: 0.06em solid currentColor;
+    border: 0.06em solid color-mix(in srgb, currentColor, transparent 50%);
+;
     z-index: var(--rv-info-btn-z-index);
     font-size: calc(var(--rv-font-size) * 0.95);
     font-weight: 900;
@@ -607,7 +609,7 @@
   /* Friends +/- knapp på center: nederst til venstre (peker mot left) */
   .rv-friends-toggle-btn {
     bottom: -0.4em;
-    left: -1.3em;
+    left: -1.6em;
   }
 
   /* Parent +/- knapp: rett til høyre for nedre ut-gate */
@@ -1054,6 +1056,13 @@
     color: var(--text-accent-hover);
     background-color: transparent;
     text-decoration: underline;
+  }
+
+  .rv-controls-btn.rv-fullscreen-btn {
+    top: 2.85em;
+    right: 0.5em;
+    pointer-events: auto;
+    touch-action: manipulation;
   }
 }
 

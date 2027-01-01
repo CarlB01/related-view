@@ -152,18 +152,6 @@ export class ContextMenuManager {
         })
     );
 
-    // 2. Toggle: Collapse large node groups
-    menu.addItem((item) =>
-      item
-        .setTitle("Collapse large node groups")
-        .setIcon("chevrons-down-up")
-        .setChecked(settings.groupsCollapsed)
-        .onClick(async () => {
-          settings.groupsCollapsed = !settings.groupsCollapsed;
-          await this.applyAndSave();
-        })
-    );
-
     // 3. Toggle: Colorful links
     menu.addItem((item) =>
       item

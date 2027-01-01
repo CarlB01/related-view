@@ -28,14 +28,14 @@ export class AreaManager {
   upper!: HTMLElement;
   lower!: HTMLElement;
 
-private regionSolver = new SlotGridSolver();
-private itemsByArea: Record<AreaKey, HTMLElement[]> = {
-  center: [],
-  upper: [],
-  left: [],
-  right: [],
-  lower: [],
-};
+  private regionSolver = new SlotGridSolver();
+  private itemsByArea: Record<AreaKey, HTMLElement[]> = {
+    center: [],
+    upper: [],
+    left: [],
+    right: [],
+    lower: [],
+  };
 
   private graph: NetworkGraph;
   private plugin: RelatedViewPlugin;
@@ -61,6 +61,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
 
   private nodeElByPath = new Map<string, HTMLElement>();
   private readonly cornerEpsilon = 6;
+  private hasRenderedCurrentGraph = false;
 
   private isItemHidden(el: HTMLElement): boolean {
     return (
@@ -70,7 +71,13 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     );
   }
   
-  constructor(graph: NetworkGraph, parentEl: HTMLElement, plugin: RelatedViewPlugin) {
+  constructor(
+    graph: NetworkGraph, 
+    parentEl: HTMLElement, 
+    plugin: RelatedViewPlugin,
+    onToggleFullscreen?: () => void,
+    isFullscreenActive?: () => boolean
+  ) {
     this.graph = graph;
     this.containerEl = parentEl;
     this.plugin = plugin;
@@ -152,9 +159,11 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.displayControlsManager = new DisplayControlsManager(
       this.containerEl,
       this.plugin,
-      handleLiveSettingsChanged
+      handleLiveSettingsChanged,
+      onToggleFullscreen,
+      isFullscreenActive
     );
-
+    
     this.contextMenuManager = new ContextMenuManager(
       this.containerEl,
       this.plugin,
@@ -190,7 +199,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
       const newW = Math.round(entry.contentRect.width);
       const newH = Math.round(entry.contentRect.height);
 
-      if (!this.center?.isConnected) {
+      if (!this.center?.isConnected || !this.hasRenderedCurrentGraph) {
         lastW = newW;
         lastH = newH;
         this.renderGraph();
@@ -233,6 +242,10 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     this.teardownFriendsToggleListeners();
   }
 
+  public hasRenderedGraph(): boolean {
+    return this.hasRenderedCurrentGraph && Boolean(this.center?.isConnected);
+  }
+
   public requestRedraw() {
     if (this.redrawQueued) return;
     this.redrawQueued = true;
@@ -254,6 +267,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
   public renderGraph(): void {
     if (this.plugin.isAppPaused()) return;
     if (this.containerEl.isConnected && (this.containerEl.clientWidth === 0 || this.containerEl.clientHeight === 0)) {
+      this.hasRenderedCurrentGraph = false;
       return;
     }
     this.debouncedRender();
@@ -279,14 +293,15 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     if (!centerNote || !this.containerEl?.isConnected) return;
     if (this.containerEl.clientWidth === 0 || this.containerEl.clientHeight === 0) return;
 
+    this.hasRenderedCurrentGraph = true;
     this.nodeRadialMenuManager.closeAll();
     this.drawerExpandManager.collapse();
     this.containerEl.empty();
     this.containerEl.className = `view-content ${RV.CONTAINER}`;
-    const customFont = this.plugin.settings.nodeFontFamily;
+    
     this.containerEl.setCssProps({
-      "--rv-node-font": customFont.length > 0
-        ? `"${customFont.replace(/"/g, "")}", "Arial Narrow", -apple-system-condensed, var(--font-interface), sans-serif`
+      "--rv-node-font": this.plugin.settings.useCondensedFont
+        ? "var(--rv-font-narrow-fallback)"
         : "var(--font-interface)",
     });
 
@@ -552,7 +567,7 @@ private itemsByArea: Record<AreaKey, HTMLElement[]> = {
     const isCenter = area === this.center;
     const maxLabelLength = this.plugin.settings.maxLabelLength;
     const visibleCount = this.plugin.settings.groupVisibleCount;
-    const startsClosed = this.plugin.settings.groupsCollapsed && visibleCount < 10;
+    const startsClosed = visibleCount >= 0 && visibleCount < 10;
 
     collections.forEach((collection, collectionIdx) => {
       if (collection.length === 0) return;

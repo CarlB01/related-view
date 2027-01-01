@@ -1,6 +1,6 @@
 // src/view/DisplayControlsManager.ts
 
-import { setIcon, Setting } from "obsidian";
+import { Platform, setIcon, Setting } from "obsidian";
 import RelatedViewPlugin from "../main.js";
 import { RV } from "../utils/constants.js";
 
@@ -12,11 +12,15 @@ export class DisplayControlsManager {
   private isOpen = false;
   private toggleBtnEl: HTMLButtonElement | null = null;
   private panelEl: HTMLElement | null = null;
+  private fullscreenBtnEl: HTMLElement | null = null;
+  private boundFsClickHandler: ((event: MouseEvent) => void) | null = null;
 
   constructor(
     containerEl: HTMLElement,
     plugin: RelatedViewPlugin,
-    onSettingsChanged: () => void
+    onSettingsChanged: () => void, 
+    private readonly onToggleFullscreen?: () => void,
+    private readonly isFullscreenActive?: () => boolean    
   ) {
     this.containerEl = containerEl;
     this.plugin = plugin;
@@ -43,15 +47,39 @@ export class DisplayControlsManager {
       }
     });
 
+    if (Platform.isMobile) {
+      this.boundFsClickHandler = (event: MouseEvent) => {
+        const target =
+          event.target instanceof Node && event.target.instanceOf(HTMLElement)
+            ? event.target
+            : null;
+        const fsBtn = target?.closest<HTMLElement>(".rv-fullscreen-btn");
+        if (!fsBtn) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        fsBtn.blur();
+        this.close();
+        this.onToggleFullscreen?.();
+      };
+      this.containerEl.addEventListener("click", this.boundFsClickHandler, true);
+    }
+
     this.mountUI();
   }
 
   public teardown(): void {
     this.isOpen = false;
+    if (this.boundFsClickHandler) {
+      this.containerEl.removeEventListener("click", this.boundFsClickHandler, true);
+      this.boundFsClickHandler = null;
+    }
     this.toggleBtnEl?.remove();
     this.panelEl?.remove();
+    this.fullscreenBtnEl?.remove();
     this.toggleBtnEl = null;
     this.panelEl = null;
+    this.fullscreenBtnEl = null;
   }
 
   /**
@@ -60,6 +88,7 @@ export class DisplayControlsManager {
    */
   public syncAfterRender(): void {
     this.mountUI();
+    this.updateFullscreenButtonState();
   }
 
   public open(): void {
@@ -86,8 +115,9 @@ export class DisplayControlsManager {
   }
 
   private mountUI(): void {
-    this.containerEl.querySelector(`.${RV.CONTROLS_BTN}`)?.remove();
+    this.containerEl.querySelectorAll(`.${RV.CONTROLS_BTN}`).forEach((el) => el.remove());
     this.containerEl.querySelector(`.${RV.CONTROLS_PANEL}`)?.remove();
+    this.fullscreenBtnEl = null;
 
     const btn = this.containerEl.createEl("button", {
       cls: `${RV.CONTROLS_BTN} clickable-icon`,
@@ -106,6 +136,19 @@ export class DisplayControlsManager {
     });
 
     this.toggleBtnEl = btn;
+
+    if (Platform.isMobile && this.onToggleFullscreen) {
+      const fsBtn = this.containerEl.createEl("button", {
+        cls: "rv-controls-btn rv-fullscreen-btn",
+        attr: {
+          type: "button",
+          "aria-label": "Expand graph to fullscreen",
+        },
+      });
+
+      this.fullscreenBtnEl = fsBtn;
+      this.updateFullscreenButtonState();
+    }
 
     if (this.isOpen) {
       btn.addClass("is-active");
@@ -142,7 +185,47 @@ export class DisplayControlsManager {
 
     const body = panel.createDiv({ cls: RV.CONTROLS_BODY });
 
-    // 1. Live slider: Max node label length
+    // 1. Toggle: Display primary alias
+    new Setting(body)
+      .setName("Display primary alias")
+      .addToggle((toggle) =>
+        toggle.setValue(settings.displayAliases).onChange(async (val) => {
+          settings.displayAliases = val;
+          await this.applyAndSave();
+        })
+      );
+
+    // 2. Toggle: Colorful links
+    new Setting(body)
+      .setName("Colorful links")
+      .addToggle((toggle) =>
+        toggle.setValue(settings.colorful).onChange(async (val) => {
+          settings.colorful = val;
+          await this.applyAndSave();
+        })
+      );
+
+    // 3. Toggle: Collapse parent siblings
+    new Setting(body)
+      .setName("Collapse siblings")
+      .addToggle((toggle) =>
+        toggle.setValue(settings.siblingsCollapsed).onChange(async (val) => {
+          settings.siblingsCollapsed = val;
+          await this.applyAndSave();
+        })
+      );
+
+    // 4. Toggle: Collapse friends
+    new Setting(body)
+      .setName("Collapse friends")
+      .addToggle((toggle) =>
+        toggle.setValue(settings.friendsCollapsed).onChange(async (val) => {
+          settings.friendsCollapsed = val;
+          await this.applyAndSave();
+        })
+      );
+
+    // 5. Live slider: Max node label length
     const formatLengthDesc = (val: number): string =>
       val > 0 ? `${val} chars` : "No limit";
 
@@ -163,61 +246,10 @@ export class DisplayControlsManager {
         })
     );
 
-    // 2. Toggle: Display primary alias
-    new Setting(body)
-      .setName("Display primary alias")
-      .addToggle((toggle) =>
-        toggle.setValue(settings.displayAliases).onChange(async (val) => {
-          settings.displayAliases = val;
-          await this.applyAndSave();
-        })
-      );
-
-    // 3. Toggle: Colorful links
-    new Setting(body)
-      .setName("Colorful links")
-      .addToggle((toggle) =>
-        toggle.setValue(settings.colorful).onChange(async (val) => {
-          settings.colorful = val;
-          await this.applyAndSave();
-        })
-      );
-
-    // 4. Toggle: Collapse parent siblings
-    new Setting(body)
-      .setName("Collapse siblings")
-      .addToggle((toggle) =>
-        toggle.setValue(settings.siblingsCollapsed).onChange(async (val) => {
-          settings.siblingsCollapsed = val;
-          await this.applyAndSave();
-        })
-      );
-
-    // 5. Toggle: Collapse friends
-    new Setting(body)
-      .setName("Collapse friends")
-      .addToggle((toggle) =>
-        toggle.setValue(settings.friendsCollapsed).onChange(async (val) => {
-          settings.friendsCollapsed = val;
-          await this.applyAndSave();
-        })
-      );
-
-     // 6. Toggle: Collapse groups as default
-    new Setting(body)
-      .setName("Collapse groups")
-      .addToggle((toggle) =>
-        toggle.setValue(settings.groupsCollapsed).onChange(async (val) => {
-          settings.groupsCollapsed = val;
-          groupCountSetting.settingEl.toggleClass("is-hidden", !val);
-          await this.applyAndSave();
-        })
-      );
-
-    // 7. Live slider: Antall synlige noder når gruppe er kollapset (kun synlig når Collapse groups er aktiv)
+    // 6. Live slider: Antall synlige noder når gruppe er kollapset (kun synlig når Collapse groups er aktiv)
     const formatGroupCountDesc = (val: number): string => {
-      if (val < 0) return "No pills";
-      if (val === 0) return "0 (Tags only)";
+      if (val < 0) return "No groups";
+      if (val === 0) return "0 (Groups only)";
       if (val >= 10) return "All";
       return `${val} ${val === 1 ? "item" : "items"}`;
     };
@@ -285,4 +317,16 @@ export class DisplayControlsManager {
     await this.plugin.saveData(this.plugin.settings);
     this.onSettingsChanged();
   }
+
+  private updateFullscreenButtonState(): void {
+    if (!this.fullscreenBtnEl) return;
+    const isFullscreen = this.isFullscreenActive?.() ?? false;
+    this.fullscreenBtnEl.empty();
+    setIcon(this.fullscreenBtnEl, isFullscreen ? "minimize-2" : "maximize-2");
+    this.fullscreenBtnEl.setAttribute(
+      "aria-label",
+      isFullscreen ? "Return graph to sidebar" : "Expand graph to fullscreen"
+    );
+  }
+
 }
