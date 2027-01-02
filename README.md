@@ -40,20 +40,28 @@ Your graph isn't just a passive map anymore—it's a spatial workspace where you
 * **Graph-Style Live Panel:** Click the sliders button in the top-right corner of the graph—or choose **Display controls…** from the background menu—to open a compact floating panel inspired by Obsidian's built-in Graph View.
 * **Real-Time Visual Tuning:** Adjust settings on the fly while watching the graph update immediately:
   * **Max label length** slider (`0`–`60` characters)
-  * **Group preview** slider (`0` = category tags only, `1–9` items, or `All`)—automatically appears when **Collapse groups** is enabled
-  * Quick toggles for **Primary aliases**, **Colorful links**, **Collapse siblings**, **Collapse friends**, **Collapse groups**, and **Layout flow** (`Horizontal` / `Vertical`)
+  * **Group preview** slider (`-1` = No pills, `0` = Tags only, `1–9` items, or `10` = All)
+  * Quick toggles for **Primary aliases**, **Colorful links**, **Collapse siblings**, **Collapse friends**, and **Layout flow** (`Horizontal` / `Vertical`)
 
 > 📸 *[Suggested GIF: `images/display-controls-live.gif` — Opening the floating Display Controls panel and adjusting Max label length and Group preview sliders in real time]*
 
 ### 🏷 Universal Tag Grouping & Category Pills
 
-* **Category Pills Across Quadrants:** Every tag group outside the center node now displays a color-matched `+/-` category pill showing the tag name and item count.
-* **Tags-Only Mode (`0` items):** Set **Visible items when group is collapsed** anywhere from `0` to `10`—setting it to `0` collapses entire groups down to clean category pills only for instant high-level overviews.
+* **Category Pills Across Quadrants:** Every tag group outside the center node displays a color-matched `+/-` category pill showing the tag name and item count.
+* **Full Scale (`-1` to `10`):** Set **Visible items per tag group** anywhere from `-1` (**No pills** — hides all group pills for flat lists), `0` (**Tags only** — collapses groups down to category pills), `1`–`9` (shows a preview count), up to `10` (**All** — shows all nodes expanded with pills on top).
+
+### 📱 Mobile Fullscreen Mode & Native Graph History
+
+* **One-Tap Fullscreen on iPhone & iPad:** Tap the expand button (`maximize-2`) below the Display Controls button to move the graph into the main workspace and hide the sidebar for distraction-free exploration. Tap collapse (`minimize-2`) to return to the sidebar and open your latest center note in the editor.
+* **Native Back & Forward Navigation:** Every node click is recorded in Obsidian's built-in tab history—supporting mobile navigation arrows, popout window back/forward buttons, and your desktop keyboard shortcuts.
 
 ### ⚡ Quick Background Context Menu (Desktop & Mobile)
 
 * **Instant Access Anywhere:** Right-click on desktop—or **long-press** on iPhone and iPad—anywhere on the empty graph background to toggle core view options or jump straight into **Display controls** and full plugin settings.
 
+<img src="images/context-menu-demo.png" alt="Quick context menu on background right-click or long-press" style="max-width: 100%; width: 450px; height: auto; border-radius: 8px;">
+<!-- 💡 ILLUSTRATION IDEA 4 (context-menu-demo.png):
+A clean screenshot showing the right-click / long-press background menu open over the graph with quick toggles and label length presets. -->
 
 ### 🧭 Organic Layout & Smart Space Utilization
 * **Four Semantic Quadrants:** Automatically organizes connections around your active center note into **Parents** (top), **Friends** (left), **Siblings** (right), and **Children** (bottom).
@@ -76,13 +84,6 @@ Your graph isn't just a passive map anymore—it's a spatial workspace where you
 <!-- 💡 ILLUSTRATION IDEA 3 (collapse-and-hover-demo.gif):
 Demonstrate clicking +/- on a parent node, expanding a +tag(5) pill, and hovering over a truncated long note title to show it expanding cleanly over neighbors. -->
 
-### ⚡ Quick Context Menu (Desktop & Mobile)
-* **Instant Controls Anywhere:** Right-click on desktop—or **long-press** on iPhone and iPad—anywhere on the empty graph background to open a native quick menu. Toggle aliases, collapse rules, colorful links, or switch max label lengths on the fly without leaving your workspace.
-
-<img src="images/context-menu-demo.png" alt="Quick context menu on background right-click or long-press" style="max-width: 100%; width: 450px; height: auto; border-radius: 8px;">
-<!-- 💡 ILLUSTRATION IDEA 4 (context-menu-demo.png):
-A clean screenshot showing the right-click / long-press background menu open over the graph with quick toggles and label length presets. -->
-
 ### 🎨 Deep Re-Supercharged Links Integration
 * **Full Visual Inheritance:** Automatically picks up your tag-based colors, background tints, borders, and icons from [Re-Supercharged Links](https://github.com/CarlB01/re-supercharged-links).
 * **Color-Coded Lines, Gates & Badges:** Connection lines, directional ports (gates), group pills, and node toggle buttons dynamically inherit your note colors for effortless visual scanning—with full light and dark mode support.
@@ -103,7 +104,7 @@ A clean screenshot showing the right-click / long-press background menu open ove
 ### Option 2: BRAT (Beta / Early Access)
 1. Install the **BRAT** plugin from Community Plugins.
 2. Go to **BRAT Settings → Add Beta Plugin**.
-3. Paste `https://github.com` and enable the plugin.
+3. Paste `https://github.com/CarlB01/related-view` and enable the plugin.
 
 ### Option 3: Manual Installation
 1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/CarlB01/related-view/releases).
@@ -196,7 +197,7 @@ To protect sensitive notes, **Related Nodes** enforces two distinct filtering la
 
 ## 📰 Story Behind the Plugin
 
-What started in spring 2026 as a personal experiment inspired by classic spatial outliners like *TheBrain* and *ExcaliBrain* has evolved over nearly a year of iterative building into **Related Nodes**: a clean, native-feeling Obsidian workspace where you can not only explore your vault, but actively create and connect new thoughts directly inside the graph on both desktop and iPhone.
+What started in winter 2025 as a personal experiment inspired by classic spatial outliners like *TheBrain* and *ExcaliBrain* has evolved over nearly a year of iterative building into **Related Nodes**: a clean, native-feeling Obsidian workspace where you can not only explore your vault, but actively create and connect new thoughts directly inside the graph on both desktop and iPhone.
 
 *Legacy note: If you previously used the early `myBrain` build, your settings migrate automatically to Related Nodes when both are installed.*
 
